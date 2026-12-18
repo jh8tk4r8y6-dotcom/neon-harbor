@@ -7,8 +7,8 @@
     <meta name="description" content="霓虹港：热浪 1986 — 一款可在浏览器直接游玩的 3D 开放世界犯罪模拟游戏。抢车、飙车、街头事件与短篇主线，尽在落日余晖下的霓虹港。" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <title>霓虹港：热浪 1986 — 开放世界犯罪模拟</title>
-    <script type="module" crossorigin src="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-Bm9fCEVZ.js"></script>
-    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-HDixTMcB.css">
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-Dg89oo_U.js"></script>
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-CW6F6cyQ.css">
   </head>
   <body>
     <div id="app">
@@ -31,6 +31,14 @@
             <div class="mc-objective"><i></i><span id="mc-objective">先弄辆车</span></div>
             <p id="mc-detail">靠近任何一辆车按 F 上车。</p>
             <div class="mc-foot"><span id="mc-progress"></span><span id="mc-distance"></span></div>
+          </div>
+          <div id="heist-card" class="hidden">
+            <div class="hc-top"><span class="hc-tag" id="hc-tag">银行抢劫</span><span id="hc-stage">01 / 03</span></div>
+            <div class="hc-title"><span>港湾第一银行</span><em>HARBOR FIRST BANK</em></div>
+            <div class="hc-objective"><i></i><span id="hc-objective">控制大堂</span></div>
+            <p id="hc-detail">右键瞄准，左键开火。</p>
+            <div class="hc-progress hidden" id="hc-progress"><i id="hc-progress-fill"></i></div>
+            <div class="hc-foot"><span id="hc-progress-label"></span><span id="hc-foot"></span></div>
           </div>
           <div id="events-panel"></div>
         </div>
@@ -85,7 +93,7 @@
             <div class="speed-row"><strong id="speed-num">0</strong><div class="speed-meta"><span>KM/H</span><div class="car-hp"><i id="car-hp-fill"></i></div><small id="car-hp-label">车况 100%</small></div></div>
             <div class="car-radio"><span class="eq"><i></i><i></i><i></i><i></i></span><div><small>RADIO · R 换台</small><strong id="radio-name">NEON FM 98.6</strong></div></div>
           </div>
-          <div id="radio-foot"><span>R</span> 电台 <em>·</em> <span>H</span> 喇叭 <em>·</em> <span>Space</span> 手刹</div>
+          <div id="radio-foot"><span>V</span> 视角 <em>·</em> <span>R</span> 电台 <em>·</em> <span>H</span> 喇叭 <em>·</em> <span>Space</span> 手刹</div>
         </div>
 
         <div id="event-tracker" class="hidden"></div>
@@ -96,14 +104,14 @@
 
       <!-- ===================== MISSION PASSED ===================== -->
       <div id="mission-complete" class="hidden">
-        <span class="done-kicker">MISSION PASSED</span>
+        <span class="done-kicker" id="done-kicker">MISSION PASSED</span>
         <div class="done-rule"></div>
-        <h2>任务完成</h2>
+        <h2 id="done-heading">任务完成</h2>
         <h3 id="done-title">初来乍到</h3>
         <div class="done-stats">
           <div><small>报酬 · REWARD</small><strong id="done-reward">+$350</strong></div>
           <div><small>用时 · TIME</small><strong id="done-time">01:20</strong></div>
-          <div><small>主线进度</small><strong id="done-progress">1 / 3</strong></div>
+          <div><small id="done-progress-label">主线进度</small><strong id="done-progress">1 / 3</strong></div>
         </div>
         <p id="done-next">洛拉稍后会再打来。</p>
       </div>
@@ -128,13 +136,13 @@
             <h1 class="logo-main"><span class="logo-neon">NEON</span><span class="logo-harbor">HARBOR</span></h1>
             <div class="logo-cn"><strong>霓虹港</strong><i></i><span>热浪 <b>1986</b></span></div>
           </div>
-          <p class="start-lede">落日把海湾染成铜色，霓虹灯刚刚亮起。<br />偷一辆车，接一通电话，让整座霓虹港记住你的名字。</p>
+          <p class="start-lede">落日把海湾染成铜色，霓虹灯刚刚亮起。<br />偷一辆车，接一通电话，或者走进港湾第一银行——让整座霓虹港记住你的名字。</p>
           <div class="feature-pills">
             <span><b>1.4 km²</b> 海湾群岛</span>
             <span><b>8</b> 个风格城区</span>
             <span><b>80+</b> 街头路人</span>
             <span><b>30+</b> 实时车流</span>
-            <span><b>抢车</b> · 通缉 · 街头事件</span>
+            <span><b>抢车</b> · <b>抢银行</b> · 第一/第三人称</span>
           </div>
           <div class="start-actions">
             <button id="start-btn" class="btn btn-primary" disabled>
@@ -155,13 +163,15 @@
               <div><kbd>鼠标</kbd><span>视角 · 左键开火</span></div>
               <div><kbd>F</kbd><span>上车 / 抢车 / 下车</span></div>
               <div><kbd>T</kbd><span>接听洛拉的电话</span></div>
+              <div><kbd>V</kbd><span>第一 / 第三人称</span></div>
+              <div><kbd>E</kbd><span>抢银行 / 互动</span></div>
               <div><kbd>Shift</kbd><span>奔跑</span></div>
               <div><kbd>Space</kbd><span>跳跃 / 手刹</span></div>
             </div>
           </div>
           <div class="start-foot">
             <span>灵感来自 3D 时代开放世界犯罪游戏 · 所有模型、贴图、音乐与剧本均为原创程序化生成</span>
-            <span id="build-stamp">BUILD 1.0 · HEATWAVE</span>
+            <span id="build-stamp">BUILD 2.0 · HEIST HEATWAVE</span>
           </div>
         </div>
         <div class="start-scroll-hint"><i></i> 点击「进入霓虹港」后鼠标将被锁定，按 ESC 暂停</div>
@@ -183,6 +193,8 @@
             <div><span><kbd>鼠标</kbd></span>环视 · 左键开火</div>
             <div><span><kbd>F</kbd></span>上车 / 抢车 / 下车</div>
             <div><span><kbd>T</kbd></span>接听洛拉电话</div>
+            <div><span><kbd>V</kbd></span>第一人称 / 第三人称</div>
+            <div><span><kbd>E</kbd></span>抢银行 / 金库互动</div>
             <div><span><kbd>Shift</kbd></span>奔跑</div>
             <div><span><kbd>Space</kbd></span>跳跃 / 手刹</div>
             <div><span><kbd>R</kbd></span>切换车载电台</div>
@@ -190,7 +202,7 @@
             <div><span><kbd>G</kbd></span>把车翻正 / 呼叫拖车</div>
             <div><span><kbd>M</kbd></span>静音开关</div>
           </div>
-          <p class="pause-tip">提示：抢走有人驾驶的车会立刻涨 1 颗通缉星。甩掉警车、保持低调，热度会慢慢消退。 </p>
+          <p class="pause-tip">提示：抢走有人驾驶的车会立刻涨 1 颗通缉星。市中心“港湾第一银行”可以抢劫：按 E 开始，击倒保安后按住 E 撬金库，再把钱袋送到 CASA RICO 后院。 </p>
         </div>
       </section>
 
