@@ -248,9 +248,9 @@ kbd {
 .platform-tag { white-space: nowrap; font-size: 11.5px; color: rgba(255, 240, 225, 0.4); }
 .logo-lockup { margin-top: clamp(22px, 5.2vh, 56px); }
 .logo-eyebrow { display: block; color: var(--pink); font-family: var(--display); font-size: 17px; line-height: 1; letter-spacing: 5.2px; }
-.logo-main { margin: 9px 0 0; display: flex; flex-direction: column; align-items: flex-start; font-family: var(--display); font-weight: 400; font-size: clamp(108px, 12.2vw, 178px); line-height: 0.77; letter-spacing: 2px; text-transform: uppercase; }
-.logo-neon { color: var(--ink); text-shadow: 0 4px 0 rgba(63, 28, 51, 0.65), 0 0 58px rgba(255, 175, 118, 0.22); }
-.logo-harbor { color: transparent; -webkit-text-stroke: 2.2px var(--pink); margin-left: 0.15em; line-height: 0.98; text-shadow: 5px 5px 0 rgba(255, 70, 143, 0.22), 0 0 34px rgba(255, 51, 132, 0.24); }
+    .logo-main { margin: 9px 0 0; display: flex; flex-direction: row; align-items: baseline; font-family: var(--display); font-weight: 400; font-size: clamp(128px, 14.6vw, 212px); line-height: 0.86; letter-spacing: 3px; text-transform: uppercase; }
+    .logo-solid { color: var(--ink); text-shadow: 0 4px 0 rgba(63, 28, 51, 0.65), 0 0 58px rgba(255, 175, 118, 0.22); }
+    .logo-outline { color: transparent; -webkit-text-stroke: 2.4px var(--pink); line-height: 0.86; text-shadow: 5px 5px 0 rgba(255, 70, 143, 0.22), 0 0 34px rgba(255, 51, 132, 0.24); }
 .logo-cn { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .logo-cn strong { font-size: 27px; font-weight: 800; letter-spacing: 7px; color: var(--ink); text-shadow: 0 2px 14px rgba(4, 3, 16, 0.6); }
 .logo-cn i { width: 44px; height: 1px; background: linear-gradient(90deg, var(--pink), transparent); }
@@ -336,7 +336,7 @@ kbd {
 }
 @media (max-height: 820px) and (min-width: 761px) {
   .logo-lockup { margin-top: 18px; }
-  .logo-main { font-size: clamp(94px, 10.5vw, 140px); }
+  .logo-main { font-size: clamp(112px, 11.5vw, 160px); }
   .logo-cn { margin-top: 9px; }
   .start-lede { line-height: 1.65; margin-top: 12px; }
   .feature-pills { margin-top: 11px; }

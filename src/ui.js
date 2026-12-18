@@ -37,7 +37,7 @@ export class UIController {
 
   setReady(hasSave) {
     this.startBtn.disabled = false;
-    this.startBtnLabel.textContent = '进入霓虹港';
+    this.startBtnLabel.textContent = '进入暴君城';
     if (hasSave) this.continueBtn.classList.remove('hidden');
   }
 
@@ -101,7 +101,7 @@ export class UIController {
     this._showResult({
       kicker: 'MISSION PASSED', heading: '任务完成', title: info.title, reward: info.reward, time: info.time,
       progress: `${info.index} / ${info.total}`,
-      next: info.index < info.total ? '洛拉稍后会再打来 · 自由探索或留意街头事件' : '主线已完结 · 霓虹港现在任你驰骋', duration: 7000,
+      next: info.index < info.total ? '洛拉稍后会再打来 · 自由探索或留意街头事件' : '主线已完结 · 暴君城现在任你驰骋', duration: 7000,
     });
   }
   heistComplete(info) {
@@ -185,7 +185,7 @@ export class UIController {
       e.districtEn.textContent = d.en; e.districtName.textContent = d.name;
       e.district.classList.add('switching'); setTimeout(() => e.district.classList.remove('switching'), 260);
       if (first || (this.districtBannerCooldown <= 0.1)) {
-        this.banner(first ? 'WELCOME TO NEON HARBOR' : 'NOW ENTERING', d.name, `${d.en} · ${d.sub}`, '', first ? 3700 : 3200);
+        this.banner(first ? 'WELCOME TO TYRANT CITY' : 'NOW ENTERING', d.name, `${d.en} · ${d.sub}`, '', first ? 3700 : 3200);
       }
     }
     // wanted

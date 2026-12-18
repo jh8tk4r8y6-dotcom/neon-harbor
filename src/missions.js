@@ -50,7 +50,7 @@ export const STORY = [
     id: 'last_call', title: '霓虹清算', en: 'LAST CALL', caller: '洛拉', reward: 1500,
     briefing: [
       '洛拉：Afterglow 的老板卡洛斯吞了我的钱，还想装作不认识我。',
-      '洛拉：带上你的枪，去海洋海滩的 Afterglow。让他知道，霓虹港的账，不能赖。',
+      '洛拉：带上你的枪，去海洋海滩的 Afterglow。让他知道，暴君城的账，不能赖。',
     ],
     steps: [
       { type: 'reach', target: T.club, label: '去海洋海滩的 AFTERGLOW 夜店', detail: '夜店在 535 号大道与 320 号街的街角。卡洛斯的看门狗都在正门口。',
@@ -60,12 +60,12 @@ export const STORY = [
       { type: 'reach', target: T.ledger, label: '拿走卡洛斯的账本', detail: '账本掉在了夜店正门左侧的地上。',
         onEnter: (g) => g.say('洛拉', '干得漂亮。把账本捡起来——我要让卡洛斯连本带利吐出来。', 4.0) },
       { type: 'reach', target: T.safehouse, label: '把账本带回 CASA RICO', detail: '回小哈瓦那的 CASA RICO。洛拉在家等你。',
-        onEnter: (g) => g.say('洛拉', '带着账本回 Casa Rico。今晚之后，整个霓虹港都会知道你的名字。', 4.4) },
+        onEnter: (g) => g.say('洛拉', '带着账本回 Casa Rico。今晚之后，整个暴君城都会知道你的名字。', 4.4) },
     ],
     onComplete: (g) => {
-      g.say('洛拉', '一千五，一分不少。从现在起，霓虹港的霓虹灯有你一半。', 4.3);
+      g.say('洛拉', '一千五，一分不少。从现在起，暴君城的灯火有你一半。', 4.3);
       g.say('洛拉', '主线到此为止——剩下的，是你和这座城市的事了。', 4.3);
-      g.ui.banner('主线完成', '霓虹港 · 自由漫游已解锁', 'gold');
+      g.ui.banner('主线完成', '暴君城 · 自由漫游已解锁', 'gold');
     },
   },
 ];

@@ -1,6 +1,6 @@
-# 霓虹港 v2.0「抢银行 · 第一人称」— E2E 测试与发布报告
+# 暴君 TYRANT · 1986 — v2.0「抢银行 · 第一人称」E2E 测试与发布报告
 
-- 版本：**v2.0 HEIST HEATWAVE**（`package.json` 版本号 v1 未变，界面 BUILD 2.0）
+- 版本：**v2.0 TYRANT · 抢银行与第一人称**（界面 BUILD 2.0）
 - 测试日期：2026-12-18（Asia/Shanghai）
 - 线上地址：<https://jh8tk4r8y6-dotcom.github.io/neon-harbor/>
 - 代码仓库：<https://github.com/jh8tk4r8y6-dotcom/neon-harbor>

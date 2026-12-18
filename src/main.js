@@ -10,9 +10,9 @@ let game = null;
 async function loadFonts() {
   try {
     await Promise.all([
-      document.fonts.load('400 80px "Bebas Neue"', 'NEON HARBOR'),
+      document.fonts.load('400 80px "Bebas Neue"', 'TYRANT'),
       document.fonts.load('italic 400 80px "Bebas Neue"', 'AFTERGLOW'),
-      document.fonts.load('600 16px "MiSans"', '霓虹港'),
+      document.fonts.load('600 16px "MiSans"', '暴君城'),
     ]);
     await document.fonts.ready;
   } catch (e) { /* fallback fonts still work */ }
@@ -23,7 +23,7 @@ async function boot() {
   try {
     game = new Game(ui, audio);
   } catch (err) {
-    console.error('Neon Harbor failed to start', err);
+    console.error('Tyrant failed to start', err);
     ui.startBtnLabel.textContent = '启动失败 —— 请刷新或更换 Chrome / Edge 浏览器';
     const detail = document.createElement('div');
     detail.style.cssText = 'margin-top:10px;color:#ffb1bc;font-size:12px;max-width:420px;line-height:1.6;';
@@ -77,7 +77,7 @@ async function boot() {
   function attempt(fn) {
     try { fn(); } catch (err) {
       const now = performance.now();
-      if (now - lastErrorAt > 1400) { lastErrorAt = now; console.error('[NEON HARBOR] runtime error', err); }
+      if (now - lastErrorAt > 1400) { lastErrorAt = now; console.error('[TYRANT] runtime error', err); }
     }
   }
   requestAnimationFrame(tick);

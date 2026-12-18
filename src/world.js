@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---------------------------------------------------------------------------
-// NEON HARBOR — procedural city, inspired by the island hubs of the 3D-era
+// TYRANT — procedural city, inspired by the island hubs of the 3D-era
 // crime sagas: two big districts, two island hideaways, four iconic bridges.
 // Everything is original and generated in code (no Rockstar assets).
 // ---------------------------------------------------------------------------

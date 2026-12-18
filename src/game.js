@@ -747,7 +747,7 @@ export class Game {
     if (p.health <= 0) {
       p.health = 0;
       const srcStyle = source?.style;
-      this.wasted(srcStyle === 'cop' ? '你被霓虹港警局击倒了' : srcStyle === 'thug' ? '你被街头打手击倒了' : '你倒在了霓虹港的街头');
+      this.wasted(srcStyle === 'cop' ? '你被暴君城警局击倒了' : srcStyle === 'thug' ? '你被街头打手击倒了' : '你倒在了暴君城的街头');
     }
   }
 
@@ -995,7 +995,7 @@ export class Game {
     this.state = 'playing';
     this.populateAroundPlayer();
     if (save) this.ui.toast(`继续游戏 · 第 ${Math.min(this.missions.index + 1, STORY.length)} 章 · 现金 $${this.money.toLocaleString('en-US')}`, 'mission', 3200);
-    else this.ui.toast('欢迎回到霓虹港 · 洛拉很快会打来', 'mission', 3000);
+    else this.ui.toast('欢迎回到暴君城 · 洛拉很快会打来', 'mission', 3000);
     this.saveGame();
     this.requestLock();
   }
