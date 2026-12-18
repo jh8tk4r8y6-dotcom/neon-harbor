@@ -1,6 +1,6 @@
 @font-face {
   font-family: 'MiSans';
-  src: url('./assets/fonts/MiSans-Regular.otf') format('opentype');
+  src: url('./assets/fonts/MiSans-Regular.subset.woff2') format('woff2');
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
@@ -179,10 +179,10 @@ kbd {
 #radio-foot span { color: rgba(255, 240, 225, 0.78); font-weight: 600; }
 #radio-foot em { font-style: normal; opacity: 0.3; margin: 0 4px; }
 
-#prompt { position: absolute; left: 50%; bottom: 125px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 8px 15px 8px 9px; background: rgba(9, 8, 24, 0.84); border: 1px solid rgba(255, 226, 214, 0.2); border-radius: 9px; backdrop-filter: blur(10px); font-size: 14.5px; font-weight: 600; letter-spacing: 0.5px; box-shadow: 0 10px 28px rgba(3, 3, 14, 0.36); animation: cardIn 0.2s ease both; transition: bottom 0.2s ease; }
+#prompt { position: absolute; left: 50%; bottom: 125px; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 8px 15px 8px 9px; background: rgba(9, 8, 24, 0.84); border: 1px solid rgba(255, 226, 214, 0.2); border-radius: 9px; backdrop-filter: blur(10px); font-size: 14.5px; font-weight: 600; letter-spacing: 0.5px; box-shadow: 0 10px 28px rgba(3, 3, 14, 0.36); animation: centerIn 0.2s ease; transition: opacity 0.18s ease, visibility 0.18s ease; }
 #prompt kbd { background: var(--gold); box-shadow: 0 2px 0 #9c6a36; min-width: 29px; height: 29px; font-size: 14px; }
-#subtitle { position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%); max-width: min(800px, 50vw); display: flex; align-items: flex-start; gap: 11px; padding: 10px 17px 10px 11px; background: rgba(7, 7, 20, 0.82); border: 1px solid rgba(255, 226, 214, 0.13); border-radius: 12px; backdrop-filter: blur(10px); box-shadow: 0 10px 32px rgba(3, 3, 14, 0.3); animation: cardIn 0.25s ease both; }
-#hud.sub-on #prompt { bottom: 204px; }
+#subtitle { position: absolute; left: 50%; bottom: 232px; transform: translateX(-50%); max-width: min(800px, 56vw); display: flex; align-items: flex-start; gap: 11px; padding: 10px 17px 10px 11px; background: rgba(7, 7, 20, 0.86); border: 1px solid rgba(255, 226, 214, 0.13); border-radius: 12px; backdrop-filter: blur(10px); box-shadow: 0 10px 32px rgba(3, 3, 14, 0.3); animation: centerIn 0.25s ease; }
+#hud.sub-on #prompt { opacity: 0; visibility: hidden; }
 #sub-speaker { flex: none; padding: 3px 10px; border-radius: 6px; background: rgba(255, 95, 159, 0.15); color: var(--pink); font-size: 13.5px; font-weight: 700; letter-spacing: 1px; line-height: 1.6; }
 #sub-text { margin: 0; font-size: 16px; line-height: 1.62; color: var(--ink); letter-spacing: 0.3px; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4); }
 #event-tracker { position: absolute; left: 50%; top: 68px; transform: translateX(-50%); display: flex; align-items: center; gap: 11px; padding: 6px 14px; border-radius: 99px; background: rgba(10, 9, 26, 0.76); border: 1px solid rgba(155, 140, 255, 0.42); font-size: 12.5px; color: #e8e0ff; backdrop-filter: blur(8px); white-space: nowrap; }
@@ -289,6 +289,7 @@ kbd {
 #rotate-note p { max-width: 340px; font-size: 15px; line-height: 1.8; color: var(--muted); }
 
 @keyframes cardIn { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes centerIn { from { opacity: 0; transform: translate(-50%, -7px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(-6px) scale(0.98); } }

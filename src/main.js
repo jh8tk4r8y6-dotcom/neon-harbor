@@ -1,5 +1,4 @@
 import './styles.css';
-import * as THREE from 'three';
 import { UIController } from './ui.js';
 import { AudioEngine } from './audio.js';
 import { Game, readSave } from './game.js';
@@ -32,7 +31,7 @@ async function boot() {
     ui.startBtn.parentElement.appendChild(detail);
     return;
   }
-  window.__NEON__ = { game, ui, audio, THREE };
+  window.__NEON__ = { game, ui, audio };
   ui.showStart(!!readSave());
   ui.setReady(!!readSave());
   ui.setMuteLabel(false);
