@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#120d28" />
+    <meta name="description" content="霓虹港：热浪 1986 — 一款可在浏览器直接游玩的 3D 开放世界犯罪模拟游戏。抢车、飙车、街头事件与短篇主线，尽在落日余晖下的霓虹港。" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>霓虹港：热浪 1986 — 开放世界犯罪模拟</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="viewport" aria-label="游戏画面"></div>
+      <div id="fx-vignette"></div>
+      <div id="fx-grain"></div>
+      <div id="damage-flash"></div>
+
+      <!-- ===================== IN-GAME HUD ===================== -->
+      <div id="hud" class="hidden" aria-live="off">
+        <div id="hud-topleft">
+          <div class="mini-brand">NEON HARBOR <span>// HEATWAVE 1986</span></div>
+          <div id="district">
+            <span id="district-en">LITTLE HAVANA</span>
+            <strong id="district-name">小哈瓦那</strong>
+          </div>
+          <div id="mission-card" class="hidden">
+            <div class="mc-top"><span class="mc-tag">主线任务</span><span id="mc-step">01 / 02</span></div>
+            <div class="mc-title"><span id="mc-title">初来乍到</span><em id="mc-en">FIRST GEAR</em></div>
+            <div class="mc-objective"><i></i><span id="mc-objective">先弄辆车</span></div>
+            <p id="mc-detail">靠近任何一辆车按 F 上车。</p>
+            <div class="mc-foot"><span id="mc-progress"></span><span id="mc-distance"></span></div>
+          </div>
+          <div id="events-panel"></div>
+        </div>
+
+        <div id="hud-topright">
+          <div id="wanted-row">
+            <span class="wanted-label">通缉 <small>WANTED</small></span>
+            <div id="stars" aria-label="通缉等级"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div>
+          </div>
+          <div id="cash-box">
+            <span class="cash-label">现金 <small>CASH</small></span>
+            <strong id="cash">$0</strong>
+          </div>
+        </div>
+
+        <div id="phone-call" class="hidden">
+          <div class="phone-icon"><span>☎</span><i></i></div>
+          <div class="phone-copy">
+            <span class="phone-eyebrow">来电 · INCOMING CALL</span>
+            <strong id="phone-caller">洛拉</strong>
+            <small id="phone-sub">初来乍到 · FIRST GEAR</small>
+          </div>
+          <div class="phone-answer"><kbd>T</kbd><span>接听</span></div>
+        </div>
+
+        <div id="toasts"></div>
+        <div id="banner"><span id="banner-kicker"></span><strong id="banner-title"></strong><small id="banner-sub"></small></div>
+
+        <div id="bottom-left">
+          <div class="radar-wrap">
+            <canvas id="radar" width="440" height="440"></canvas>
+            <span class="radar-n">N</span>
+            <span class="radar-ping"></span>
+            <div class="radar-rim"></div>
+          </div>
+          <div class="status-col">
+            <div class="status-block">
+              <div class="bar-row"><span class="bar-label">生命 <small>HP</small></span><div class="bar-track"><i id="health-fill" class="bar-fill hp"></i></div><b id="health-num">100</b></div>
+              <div class="bar-row"><span class="bar-label">护甲 <small>AR</small></span><div class="bar-track"><i id="armor-fill" class="bar-fill ar"></i></div><b id="armor-num">50</b></div>
+            </div>
+            <div class="weapon-chip" id="weapon-chip">
+              <div class="weapon-icon"></div>
+              <div class="weapon-copy"><span>武器 · WEAPON</span><strong>9MM 手枪</strong></div>
+              <div class="ammo"><b id="ammo-num">72</b><span>发</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="bottom-right">
+          <div id="car-hud" class="hidden">
+            <div class="car-head"><span class="car-tag">车辆 · VEHICLE</span><strong id="car-name">COPPERHEAD V8</strong></div>
+            <div class="speed-row"><strong id="speed-num">0</strong><div class="speed-meta"><span>KM/H</span><div class="car-hp"><i id="car-hp-fill"></i></div><small id="car-hp-label">车况 100%</small></div></div>
+            <div class="car-radio"><span class="eq"><i></i><i></i><i></i><i></i></span><div><small>RADIO · R 换台</small><strong id="radio-name">NEON FM 98.6</strong></div></div>
+          </div>
+          <div id="radio-foot"><span>R</span> 电台 <em>·</em> <span>H</span> 喇叭 <em>·</em> <span>Space</span> 手刹</div>
+        </div>
+
+        <div id="event-tracker" class="hidden"></div>
+        <div id="crosshair" class="hidden"><i></i><b></b></div>
+        <div id="prompt" class="hidden"><kbd id="prompt-key">F</kbd><span id="prompt-text">上车</span></div>
+        <div id="subtitle" class="hidden"><span id="sub-speaker">洛拉</span><p id="sub-text"></p></div>
+      </div>
+
+      <!-- ===================== MISSION PASSED ===================== -->
+      <div id="mission-complete" class="hidden">
+        <span class="done-kicker">MISSION PASSED</span>
+        <div class="done-rule"></div>
+        <h2>任务完成</h2>
+        <h3 id="done-title">初来乍到</h3>
+        <div class="done-stats">
+          <div><small>报酬 · REWARD</small><strong id="done-reward">+$350</strong></div>
+          <div><small>用时 · TIME</small><strong id="done-time">01:20</strong></div>
+          <div><small>主线进度</small><strong id="done-progress">1 / 3</strong></div>
+        </div>
+        <p id="done-next">洛拉稍后会再打来。</p>
+      </div>
+
+      <!-- ===================== WASTED ===================== -->
+      <div id="wasted-screen" class="hidden">
+        <span>YOU GOT</span>
+        <h1>WASTED</h1>
+        <p id="wasted-sub">你被击倒了 · 医疗账单 -$150</p>
+      </div>
+
+      <!-- ===================== START SCREEN ===================== -->
+      <section id="start-screen">
+        <div class="start-shade"></div>
+        <div class="start-content">
+          <div class="start-top">
+            <span class="original-badge"><i></i> 原创开放世界犯罪模拟 · 1986</span>
+            <span class="platform-tag">WEBGL · 桌面键鼠 · 在线即玩</span>
+          </div>
+          <div class="logo-lockup">
+            <span class="logo-eyebrow">A SUNSET-SOAKED CRIME SAGA</span>
+            <h1 class="logo-main"><span class="logo-neon">NEON</span><span class="logo-harbor">HARBOR</span></h1>
+            <div class="logo-cn"><strong>霓虹港</strong><i></i><span>热浪 <b>1986</b></span></div>
+          </div>
+          <p class="start-lede">落日把海湾染成铜色，霓虹灯刚刚亮起。<br />偷一辆车，接一通电话，让整座霓虹港记住你的名字。</p>
+          <div class="feature-pills">
+            <span><b>1.4 km²</b> 海湾群岛</span>
+            <span><b>8</b> 个风格城区</span>
+            <span><b>80+</b> 街头路人</span>
+            <span><b>30+</b> 实时车流</span>
+            <span><b>抢车</b> · 通缉 · 街头事件</span>
+          </div>
+          <div class="start-actions">
+            <button id="start-btn" class="btn btn-primary" disabled>
+              <span class="btn-small">NEW GAME</span>
+              <span class="btn-main" id="start-btn-label">正在点亮霓虹港…</span>
+              <span class="btn-arrow">→</span>
+            </button>
+            <button id="continue-btn" class="btn btn-ghost hidden">
+              <span class="btn-small">CONTINUE</span>
+              <span class="btn-main">继续上次进度</span>
+            </button>
+            <button id="title-mute-btn" class="btn btn-square" title="声音开关" aria-label="声音开关">♪</button>
+          </div>
+          <div class="start-howto">
+            <div class="howto-title">怎么玩 <span>HOW TO PLAY</span></div>
+            <div class="howto-grid">
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动 / 驾驶</span></div>
+              <div><kbd>鼠标</kbd><span>视角 · 左键开火</span></div>
+              <div><kbd>F</kbd><span>上车 / 抢车 / 下车</span></div>
+              <div><kbd>T</kbd><span>接听洛拉的电话</span></div>
+              <div><kbd>Shift</kbd><span>奔跑</span></div>
+              <div><kbd>Space</kbd><span>跳跃 / 手刹</span></div>
+            </div>
+          </div>
+          <div class="start-foot">
+            <span>灵感来自 3D 时代开放世界犯罪游戏 · 所有模型、贴图、音乐与剧本均为原创程序化生成</span>
+            <span id="build-stamp">BUILD 1.0 · HEATWAVE</span>
+          </div>
+        </div>
+        <div class="start-scroll-hint"><i></i> 点击「进入霓虹港」后鼠标将被锁定，按 ESC 暂停</div>
+      </section>
+
+      <!-- ===================== PAUSE ===================== -->
+      <section id="pause-screen" class="hidden">
+        <div class="pause-card">
+          <span class="pause-kicker">TAKE A BREATHER</span>
+          <h2>已暂停 <small>PAUSED</small></h2>
+          <p class="pause-sub" id="pause-sub">霓虹港的时钟暂时停了。喝口水，再回来。</p>
+          <div class="pause-buttons">
+            <button id="resume-btn" class="btn btn-primary"><span class="btn-small">RESUME</span><span class="btn-main">继续游戏</span><span class="btn-arrow">→</span></button>
+            <button id="pause-mute-btn" class="btn btn-ghost"><span class="btn-small">AUDIO</span><span class="btn-main" id="pause-mute-label">声音：开</span></button>
+            <button id="restart-btn" class="btn btn-ghost"><span class="btn-small">RESET</span><span class="btn-main">清除存档并重新开始</span></button>
+          </div>
+          <div class="pause-controls">
+            <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>移动 / 驾驶</div>
+            <div><span><kbd>鼠标</kbd></span>环视 · 左键开火</div>
+            <div><span><kbd>F</kbd></span>上车 / 抢车 / 下车</div>
+            <div><span><kbd>T</kbd></span>接听洛拉电话</div>
+            <div><span><kbd>Shift</kbd></span>奔跑</div>
+            <div><span><kbd>Space</kbd></span>跳跃 / 手刹</div>
+            <div><span><kbd>R</kbd></span>切换车载电台</div>
+            <div><span><kbd>H</kbd></span>按喇叭</div>
+            <div><span><kbd>G</kbd></span>把车翻正 / 呼叫拖车</div>
+            <div><span><kbd>M</kbd></span>静音开关</div>
+          </div>
+          <p class="pause-tip">提示：抢走有人驾驶的车会立刻涨 1 颗通缉星。甩掉警车、保持低调，热度会慢慢消退。 </p>
+        </div>
+      </section>
+
+      <div id="drag-hint" class="hidden">按住鼠标拖动以环视 · 点击画面锁定鼠标</div>
+      <div id="rotate-note">
+        <strong>NEON HARBOR</strong>
+        <p>请横屏并连接键盘鼠标，在电脑上体验霓虹港。</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
