@@ -3,6 +3,7 @@ import { City, CFG, isOnLand, collideCircle, angleLerp, getDistrict, mulberry32 
 import { VehicleSystem } from './vehicles.js';
 import { PedSystem } from './peds.js';
 import { MissionSystem, StreetEvents, STORY } from './missions.js';
+import { BankHeist } from './heist.js';
 
 export const SAVE_KEY = 'neon-harbor-save-v2';
 export function readSave() {
@@ -24,7 +25,7 @@ export class Game {
     this.ui = ui; this.audio = audio;
     this.container = document.getElementById('viewport');
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.dpr = Math.min(window.devicePixelRatio || 1, 1.4);
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -35,6 +36,8 @@ export class Game {
 
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 3800);
+    this.scene.add(this.camera);
+    this.firstPerson = false; this.fpGunKick = 0; this.fpMuzzleTimer = 0; this.fpWeapon = null; this.fpMuzzle = null; this.fpCarKit = null;
     this.state = 'title'; this.gameStarted = false; this.elapsed = 0;
     this.titleFocus = { x: 625, z: -90 };
     this.camera.position.set(630, 6.8, -172); this.camera.lookAt(609, 4.6, -85);
@@ -45,6 +48,7 @@ export class Game {
     this.money = 500; this.ammo = 72; this.wantedLevel = 0; this.heat = 0; this.heatTimer = 0; this.lastWantedChange = 0; this.lastPoliceSpawn = 0;
     this.stats = { missionsDone: 0, kills: 0, carjacks: 0, earned: 0, eventsDone: 0, timePlayed: 0 };
     this.saveTimer = 0; this.noAmmoTimer = 0; this.shootCooldown = 0; this.intimidateTimer = 0;
+    this.pendingCrime = 0; this.pendingCrimeReasons = []; this.saveDirty = false; this.saveDelay = 0;
     this.lastPlayerGunCrime = -99; this.lastTrafficCrime = -99;
     this.respawnTimer = 0; this.fpsAccum = 0; this.fpsFrames = 0; this.qualityLevel = 1; this.lastDistrictCheck = 0;
     this.player = {
@@ -61,9 +65,12 @@ export class Game {
     this.events = new StreetEvents(this);
     ui.bindGame(this);
     this._buildPlayerMesh();
+    this._buildFirstPersonModels();
+    this.heist = new BankHeist(this);
     this._buildMarkers();
     this.effects = [];
     this.vehicles.init();
+    this._warmupPoliceShaders();
     for (let i = 0; i < 64; i++) this.peds.spawnCivNear(this.titleFocus.x, this.titleFocus.z, 10, 102);
     window.addEventListener('resize', () => this._resize());
   }
@@ -125,6 +132,8 @@ export class Game {
       case 'KeyH': this.horn(); break;
       case 'KeyG': this.rescueVehicle(); break;
       case 'KeyM': this.toggleMute(); break;
+      case 'KeyV': this.toggleView(); break;
+      case 'KeyE': if (this.heist) this.heist.interactKey(); break;
       case 'Space':
         if (!this.vehicles.current && this.player.alive && this.player.onGround) {
           this.player.vy = 6.25; this.player.onGround = false; this.audio.beep(160, 0.06, 'sine', 0.05, 220);
@@ -198,9 +207,99 @@ export class Game {
     this.pRoot.position.set(this.player.x, 0.07, this.player.z);
   }
 
+  _buildFirstPersonModels() {
+    // First-person pistol + forearm, rendered as children of the camera.
+    const gunMetal = makeMat(0x252b3a, 0.28, 0.78), slideMat = makeMat(0x727d92, 0.22, 0.86), gloveSkin = makeMat(0xd7a37e, 0.72);
+    const sleeveMat = makeMat(0xf0e5d6, 0.76), cuffMat = makeMat(0x1eafb0, 0.75), gripMat = makeMat(0x141824, 0.62, 0.18);
+    const g = new THREE.Group();
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
+    add(new THREE.BoxGeometry(0.05, 0.062, 0.32), gunMetal, 0, 0.018, -0.17);
+    add(new THREE.BoxGeometry(0.06, 0.04, 0.3), slideMat, 0, 0.064, -0.155);
+    add(new THREE.BoxGeometry(0.014, 0.018, 0.025), slideMat, 0, 0.092, -0.292);
+    add(new THREE.BoxGeometry(0.058, 0.05, 0.04), gunMetal, 0, 0.018, -0.345);
+    add(new THREE.BoxGeometry(0.06, 0.17, 0.09), gripMat, 0, -0.08, 0.01, -0.27);
+    add(new THREE.TorusGeometry(0.045, 0.009, 6, 14), gunMetal, 0, -0.035, -0.04, 0, 0, 0).rotation.x = Math.PI / 2;
+    // hand, thumb and jacket sleeve coming in from the lower right
+    add(new THREE.BoxGeometry(0.086, 0.095, 0.12), gloveSkin, 0, -0.084, 0.055, -0.2);
+    add(new THREE.BoxGeometry(0.04, 0.045, 0.085), gloveSkin, -0.046, -0.04, 0.045, -0.1, 0, -0.35);
+    add(new THREE.BoxGeometry(0.125, 0.125, 0.46), sleeveMat, 0.04, -0.24, 0.32, 0.28, -0.04, 0.06);
+    add(new THREE.BoxGeometry(0.132, 0.132, 0.065), cuffMat, 0.032, -0.165, 0.16, 0.28, -0.04, 0.06);
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.07, 7, 6), new THREE.MeshBasicMaterial({ color: 0xffe8aa, toneMapped: false, transparent: true, opacity: 0.95 }));
+    flash.position.set(0, 0.02, -0.39); flash.scale.set(1.4, 1.4, 2.2); flash.visible = false; g.add(flash);
+    g.position.set(0.26, -0.235, -0.54); g.visible = false;
+    this.camera.add(g); this.fpWeapon = g; this.fpMuzzle = flash;
+
+    // Simple first-person cockpit: hood, dashboard and steering wheel that follow the current car.
+    const kit = new THREE.Group();
+    const hoodMat = makeMat(0xffffff, 0.52, 0.22, { emissive: 0x111111, emissiveIntensity: 0.10 });
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hoodMat); hood.scale.set(1.65, 0.07, 1.5); hood.position.set(0, 0.92, 1.22); kit.add(hood);
+    const dashMat = makeMat(0x2b3144, 0.56, 0.22, { emissive: 0x0c101b, emissiveIntensity: 0.4 });
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), dashMat); dash.scale.set(1.56, 0.16, 0.36); dash.position.set(0, 0.94, 0.47); kit.add(dash);
+    const rimMat = makeMat(0x604840, 0.48, 0.22, { emissive: 0x2a1812, emissiveIntensity: 0.45 });
+    const wheel = new THREE.Group(); wheel.position.set(0.36, 0.95, 0.57); wheel.rotation.x = -0.66; wheel.scale.setScalar(0.92); kit.add(wheel);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.019, 8, 24), rimMat); wheel.add(rim);
+    const spokeA = new THREE.Mesh(new THREE.BoxGeometry(0.265, 0.026, 0.022), rimMat); wheel.add(spokeA);
+    const spokeB = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.26, 0.022), rimMat); wheel.add(spokeB);
+    const hub = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 0.032), makeMat(0x76819a, 0.3, 0.7)); wheel.add(hub);
+    // instrument cluster peeking over the wheel (teal rev counter + amber fuel gauge)
+    const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.045), makeMat(0x0b0f19, 0.6, 0.12)); cluster.position.set(0.36, 1.005, 0.3); cluster.rotation.x = -0.33; kit.add(cluster);
+    for (const [gx, gcol] of [[0.295, 0x55f0d6], [0.43, 0xffc75c]]) {
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(0.047, 10), new THREE.MeshBasicMaterial({ color: gcol, toneMapped: false, side: THREE.DoubleSide }));
+      dial.position.set(gx, 1.008, 0.273); dial.rotation.x = -0.33; kit.add(dial);
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.05, 0.012), new THREE.MeshBasicMaterial({ color: 0x0b0f19, toneMapped: false })); needle.position.set(gx - 0.01, 1.01, 0.265); needle.rotation.z = 0.6; kit.add(needle);
+    }
+    const wiperMat = makeMat(0x131722, 0.6, 0.15);
+    const wiperA = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.016, 0.026), wiperMat); wiperA.position.set(-0.28, 0.975, 0.705); wiperA.rotation.z = 0.08; wiperA.rotation.y = -0.18; kit.add(wiperA);
+    const wiperB = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.016, 0.026), wiperMat); wiperB.position.set(0.3, 0.975, 0.705); wiperB.rotation.z = 0.08; wiperB.rotation.y = 0.18; kit.add(wiperB);
+    kit.visible = false; kit.frustumCulled = false; this.scene.add(kit);
+    this.fpCarKit = { group: kit, hood, hoodMat, dash, wheel };
+  }
+
+  toggleView(force = null, silent = false) {
+    if (this.state !== 'playing' || !this.player.alive) return;
+    const next = typeof force === 'boolean' ? force : !this.firstPerson;
+    if (next === this.firstPerson) return;
+    this.firstPerson = next; this.camSnap = true; this.fpGunKick = 0; this.fpMuzzleTimer = 0;
+    this.ui.lastPromptSig = '';
+    this.audio.beep(next ? 640 : 460, 0.06, 'sine', 0.06, next ? 820 : 380);
+    if (!silent) this.ui.toast(`视角 · ${next ? '第一人称' : '第三人称'}（V 键随时切换）`, 'info', 1500);
+  }
+
+  _restoreFirstPersonVisibility() {
+    if (this.fpWeapon) this.fpWeapon.visible = false;
+    if (this.fpMuzzle) this.fpMuzzle.visible = false;
+    if (this.fpCarKit) this.fpCarKit.group.visible = false;
+    if (this.vehicles) for (const v of this.vehicles.vehicles) v.body.visible = true;
+  }
+
+  _updateFpViewModel(dt, elapsed) {
+    const p = this.player, veh = this.vehicles.current, fp = this.firstPerson && p.alive;
+    this.fpMuzzleTimer = Math.max(0, (this.fpMuzzleTimer || 0) - dt);
+    this.fpGunKick *= Math.exp(-13 * dt); if (this.fpGunKick < 0.006) this.fpGunKick = 0;
+    const showGun = fp && !veh;
+    this.fpWeapon.visible = showGun;
+    if (showGun) {
+      const aim = this.aiming, swayAmt = clamp(p.moveSpeed / 6, 0, 1);
+      const bob = p.moveSpeed > 0.3 ? Math.sin(p.animPhase * 2) * 0.007 * swayAmt : Math.sin(elapsed * 1.5) * 0.0025;
+      const swayX = p.moveSpeed > 0.3 ? Math.sin(p.animPhase) * 0.009 * swayAmt : 0;
+      const bx = aim ? 0.02 : 0.25, by = aim ? -0.17 : -0.235, bz = aim ? -0.44 : -0.54;
+      this.fpWeapon.position.set(bx + swayX, by + bob - this.fpGunKick * 0.02, bz + this.fpGunKick * 0.075);
+      this.fpWeapon.rotation.x = 0.02 + this.fpGunKick * 0.22; this.fpWeapon.rotation.y = -0.03 + swayX * 1.2; this.fpWeapon.rotation.z = (aim ? 0.11 : 0.035) + swayX * 1.8;
+      this.fpMuzzle.visible = this.fpMuzzleTimer > 0;
+    } else if (this.fpMuzzle) this.fpMuzzle.visible = false;
+    // Hide only the current car's shell so the cabin view has a clear windscreen.
+    for (const v of this.vehicles.vehicles) { const hide = fp && veh === v; if (v.body.visible === hide) v.body.visible = !hide; }
+    const kit = this.fpCarKit; kit.group.visible = fp && !!veh;
+    if (fp && veh) {
+      kit.group.position.set(veh.pos.x, veh.pos.y, veh.pos.z); kit.group.rotation.y = veh.heading;
+      kit.hood.scale.x = veh.cfg.w * 0.87; kit.hoodMat.color.setHex(veh.color);
+      kit.wheel.rotation.z = -veh.steerInput * 0.9;
+    }
+  }
+
   _updatePlayerVisual(dt, elapsed) {
     const p = this.player, veh = this.vehicles.current;
-    if (veh || !p.alive) { this.pRoot.visible = false; return; }
+    if (veh || !p.alive || this.firstPerson) { this.pRoot.visible = false; return; }
     this.pRoot.visible = true;
     const phase = p.animPhase;
     const moving = p.moveSpeed > 0.25;
@@ -335,7 +434,19 @@ export class Game {
     this.ui.cashBump();
     if (!silent) this.ui.toast(amount >= 0 ? `+$${amount.toLocaleString('en-US')}` : `-$${Math.abs(amount).toLocaleString('en-US')}`, amount >= 0 ? 'good' : 'bad', 2200);
     this.ui.cashShown = -1;
-    this.saveGame();
+    this._scheduleSave();
+  }
+  _scheduleSave() { this.saveDirty = true; this.saveDelay = 1.4; }
+  _queueCrime(stars, reason) {
+    if (this.state !== 'playing' || !this.player.alive) return;
+    this.pendingCrime = Math.min(6, this.pendingCrime + stars);
+    if (reason && !this.pendingCrimeReasons.includes(reason)) this.pendingCrimeReasons.push(reason);
+  }
+  _flushCrime() {
+    if (this.pendingCrime <= 0) return;
+    const stars = this.pendingCrime, reasons = this.pendingCrimeReasons.splice(0);
+    this.pendingCrime = 0;
+    if (this.state === 'playing' && this.player.alive) this.addWanted(stars, reasons.slice(0, 2).join(' · ') || '目击犯罪');
   }
   addAmmo(n) { this.ammo = Math.min(180, this.ammo + n); this.ui.lastAmmo = -1; }
   restorePlayer(hp, ar) { this.player.health = Math.min(100, this.player.health + hp); this.player.armor = Math.min(100, this.player.armor + ar); this.ui.lastHp = -1; this.ui.lastAr = -1; }
@@ -345,6 +456,7 @@ export class Game {
     const before = this.wantedLevel;
     this.wantedLevel = Math.min(5, this.wantedLevel + n);
     this.heat = 0; this.lastWantedChange = performance.now() / 1000;
+    this.pendingCrime = 0; this.pendingCrimeReasons.length = 0;
     if (this.wantedLevel > before) {
       this.vehicles.spawnPolice(this.wantedLevel); this.lastPoliceSpawn = performance.now() / 1000;
       this.ui.toast(`通缉等级上升 · ${reason || '目击犯罪'} · ${'★'.repeat(this.wantedLevel)}`, 'bad', 2900);
@@ -451,7 +563,7 @@ export class Game {
   _updateAimShoot(dt) {
     const p = this.player, veh = this.vehicles.current;
     this.aiming = !veh && this.input.aim && p.alive;
-    this.ui.setCrosshair(!veh && p.alive && (this.aiming || this.input.fire));
+    this.ui.setCrosshair(!veh && p.alive && (this.aiming || this.input.fire || this.firstPerson));
     this.shootCooldown -= dt; this.intimidateTimer -= dt; this.noAmmoTimer -= dt;
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
     if (this.aiming && this.intimidateTimer <= 0) {
@@ -483,6 +595,8 @@ export class Game {
     }
     this.peds.tracer(from, to, 0xffefb0);
     this.audio.shoot();
+    this.fpGunKick = 1; this.fpMuzzleTimer = 0.06;
+    if (this.heist) this.heist.notifyGunfireInside();
     this.shake = Math.min(0.45, this.shake + (this.aiming ? 0.045 : 0.075));
     this.peds.panic(p.x, p.z, 26, 'player');
     const now = performance.now() / 1000;
@@ -643,8 +757,10 @@ export class Game {
     this.state = 'respawning'; this.respawnTimer = 3.3;
     this._clearHeldInput(); this.input.fire = false; this.input.aim = false; this.aiming = false; this.ui.setCrosshair(false); this.ui.setPrompt(null, null); this.ui.lastPromptSig = '';
     if (this.vehicles.current) { this.vehicles.releaseCurrent(); }
+    this._restoreFirstPersonVisibility();
     this.audio.setEngine(false, 0, 0); this.audio.updateSiren(false, 0);
     this.missions.fail('你被击倒了'); this.events.reset();
+    if (this.heist) this.heist.onPlayerWasted();
     if (this.wantedLevel > 0) { this.wantedLevel = 0; this.vehicles.releasePolice(); }
     this.heat = 0; this.lastWantedChange = performance.now() / 1000;
     this.ui.showWasted(true, `${reason} · 医疗账单 -$150`);
@@ -658,6 +774,8 @@ export class Game {
     p.x = -462; p.z = 216; p.heading = Math.PI / 2; p.health = 100; p.armor = 50; p.alive = true; p.onFoot = true; p.onGround = true; p.jumpY = 0; p.vy = 0; p.vx = 0; p.vz = 0; p.hurtCooldown = 0; p.invulnerable = 2.2;
     this.camYaw = -Math.PI / 2 + 0.24; this.camPitch = 0.21; this.camSnap = true; this.shake = 0;
     this.wantedLevel = 0; this.heat = 0; this.vehicles.current = null;
+    this.firstPerson = false; this._restoreFirstPersonVisibility();
+    this.pendingCrime = 0; this.pendingCrimeReasons.length = 0;
     this.events.reset(); this.missions.onPlayerRespawn?.();
     this.ui.showWasted(false); this.ui.lastHp = -1; this.ui.lastAr = -1; this.ui.resetDistrict?.();
     this.ui.toast('你在 Casa Rico 醒来 · 医疗账单 -$150', 'info', 3600);
@@ -668,18 +786,21 @@ export class Game {
 
   onPedKilled(p, opts = {}) {
     if (!opts.byPlayer) return;
+    this.peds.panic(p.x, p.z, 34, 'player');
     this.stats.kills++;
     if (p.style === 'cop') {
-      this.addWanted(1, '袭警'); this.ui.toast('你击倒了一名巡警', 'bad', 2200);
+      this._queueCrime(1, '袭警');
     } else if (p.style === 'thug') {
       this.giveMoney(45, true); this.ui.toast('打手被击倒 · 掉落 $45', 'good', 1900); this.audio.cash(); this.stats.eventsDone++;
     } else if (!p.isMugger) {
-      this.addWanted(2, '街头命案'); this.ui.toast('无辜路人倒下了 · 目击者报警了', 'bad', 2400);
+      this._queueCrime(2, '街头命案');
     }
   }
   onPlayerHitPed(p, speed) {
-    if (p.style === 'cop') this.addWanted(1, '袭警');
-    else if (p.style !== 'thug' && !p.isMugger && p.state !== 'dead') this.addWanted(1, '危险驾驶伤人');
+    // Witnesses see the impact and scatter — not stand around like statues.
+    this.peds.panic(p.x, p.z, 34, 'player');
+    if (p.style === 'cop') this._queueCrime(1, '袭警');
+    else if (p.style !== 'thug' && !p.isMugger && p.state !== 'dead') this._queueCrime(1, '危险驾驶伤人');
     this.shake = Math.min(0.8, this.shake + 0.16);
   }
   onPlayerHitVehicle(o, rel) {
@@ -687,8 +808,8 @@ export class Game {
     if (now - this.lastTrafficCrime > 0.35) {
       this.lastTrafficCrime = now; this.audio.crash(Math.min(2, rel / 8)); this.shake = Math.min(0.8, this.shake + Math.min(0.5, rel * 0.03));
     }
-    this.peds.panic(o.pos.x, o.pos.z, 14, 'player');
-    if (o.isPolice) this.addWanted(1, '袭警');
+    this.peds.panic(o.pos.x, o.pos.z, 20, 'player');
+    if (o.isPolice) this._queueCrime(1, '袭警');
   }
   onPlayerCarCrash(v, impact) {
     this.shake = Math.min(0.9, this.shake + Math.min(0.5, impact * 0.022));
@@ -733,7 +854,31 @@ export class Game {
   _updateCamera(dt, elapsed) {
     const p = this.player, v = this.vehicles.current;
     this.shake *= Math.exp(-5.2 * dt); if (this.shake < 0.002) this.shake = 0;
-    if (v) {
+    if (this.firstPerson && p.alive) {
+      if (v) {
+        const speedAbs = Math.abs(v.speed), fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+        const lx = Math.cos(v.heading), lz = -Math.sin(v.heading); // local +X (driver's seat)
+        this.camYaw = angleLerp(this.camYaw, v.heading + Math.PI, 1 - Math.exp(-4 * dt));
+        const eyeY = Math.max(1.31, v.cfg.h + 0.11);
+        const ex = v.pos.x + lx * 0.36 - fx * 0.04, ez = v.pos.z + lz * 0.36 - fz * 0.04;
+        this.camera.position.set(ex, eyeY, ez);
+        this.camera.lookAt(ex + fx * 10, eyeY - 0.26, ez + fz * 10);
+        const targetFov = 72 + Math.min(14, speedAbs * 0.28);
+        this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-6 * dt));
+        this.camSnap = false;
+      } else {
+        const fx = -Math.sin(this.camYaw) * Math.cos(this.camPitch), fy = -Math.sin(this.camPitch), fz = -Math.cos(this.camYaw) * Math.cos(this.camPitch);
+        const bob = p.moveSpeed > 0.3 ? Math.sin(p.animPhase * 2) * 0.018 * clamp(p.moveSpeed / 5, 0, 1) : Math.sin(elapsed * 1.5) * 0.004;
+        const eyeY = 0.07 + 1.62 + p.jumpY + bob;
+        const hx = -Math.sin(this.camYaw), hz = -Math.cos(this.camYaw);
+        const ex = p.x + hx * 0.12, ez = p.z + hz * 0.12;
+        this.camera.position.set(ex, eyeY, ez);
+        this.camera.lookAt(ex + fx * 10, eyeY + fy * 10, ez + fz * 10);
+        const targetFov = this.aiming ? 54 : 73;
+        this.camera.fov += (targetFov - this.camera.fov) * (1 - Math.exp(-10 * dt));
+        this.camSnap = false;
+      }
+    } else if (v) {
       const speedAbs = Math.abs(v.speed), fx = Math.sin(v.heading), fz = Math.cos(v.heading);
       this.camYaw = angleLerp(this.camYaw, v.heading + Math.PI, 1 - Math.exp(-3.2 * dt));
       this.camPitch = angleLerp(this.camPitch, 0.17 + Math.min(0.05, speedAbs * 0.0015), 1 - Math.exp(-2.5 * dt));
@@ -795,6 +940,10 @@ export class Game {
       return;
     }
     const p = this.player;
+    if (this.heist && p.alive) {
+      const hp = this.heist.getPrompt();
+      if (hp) { this.ui.setPrompt(hp.key, hp.text); return; }
+    }
     const near = this.vehicles.nearestEnterable(p.x, p.z, 3.55);
     if (near) {
       const occupied = near.ai === 'traffic' || near.ai === 'police' || (near.driver && near.ai !== 'parked' && near.ai !== 'wreck');
@@ -836,8 +985,11 @@ export class Game {
     }
     this.events.reset(); this.events.cooldown = 11;
     this.vehicles.current = null; this.vehicles.releasePolice();
+    this.firstPerson = false; this.fpGunKick = 0; this.fpMuzzleTimer = 0; this._restoreFirstPersonVisibility();
+    this.heist.reset();
     this.ui.hideStart(); this.ui.setPause(false); this.ui.showWasted(false); this.ui.missionCompleteHide(); this.ui.phoneCall(false);
-    this.ui.cashShown = -1; this.ui.wantedShown = -1; this.ui.lastHp = -1; this.ui.lastAr = -1; this.ui.lastAmmo = -1; this.ui.lastMissionSig = ''; this.ui.lastEventsSig = ''; this.ui.lastPromptSig = ''; this.ui.resetDistrict();
+    this.ui.cashShown = -1; this.ui.wantedShown = -1; this.ui.lastHp = -1; this.ui.lastAr = -1; this.ui.lastAmmo = -1; this.ui.lastMissionSig = ''; this.ui.lastEventsSig = ''; this.ui.lastPromptSig = ''; this.ui.lastHeistSig = ''; this.ui.resetDistrict();
+    this.ui.el.heistCard.classList.add('hidden'); this.ui.el.missionCard.classList.add('hidden');
     this.ui.setRadio(this.audio.getStation().name); this.ui.setCrosshair(false); this.ui.setDragHint(false);
     this.ui.setMuteLabel(this.audio.muted);
     this.state = 'playing';
@@ -850,6 +1002,7 @@ export class Game {
 
   pause() {
     if (this.state !== 'playing') return;
+    this._flushCrime();
     this.state = 'paused'; this._clearHeldInput(); this.aiming = false; this.ui.setCrosshair(false); this.ui.setPrompt(null, null); this.ui.lastPromptSig = '';
     this.audio.setEngine(false, 0, 0); this.audio.updateSiren(false, 0);
     if (document.pointerLockElement) { try { document.exitPointerLock(); } catch (e) { /* ignore */ } }
@@ -911,6 +1064,7 @@ export class Game {
 
   _updatePlaying(dt, elapsed) {
     const p = this.player, veh = this.vehicles.current;
+    this._flushCrime();
     if (p.invulnerable > 0) p.invulnerable -= Math.max(0, dt);
     if (p.hurtCooldown > 0) p.hurtCooldown -= Math.max(0, dt);
     if (veh) { if (veh.waterGuard > 0) veh.waterGuard -= dt; playerFollowVehicle(p, veh); }
@@ -930,13 +1084,15 @@ export class Game {
     this._updateFootVehicleContacts(dt);
     this._updatePoliceFoot(dt);
     this._updateWanted(dt);
-    this.missions.update(dt); this.events.update(dt, elapsed);
+    this.missions.update(dt); this.events.update(dt, elapsed); this.heist.update(dt, elapsed);
     this._updateSirenAudio(dt);
     this.stats.timePlayed += dt; this.saveTimer += dt;
     if (this.saveTimer > 25) { this.saveTimer = 0; this.saveGame(); }
+    if (this.saveDirty) { this.saveDelay -= dt; if (this.saveDelay <= 0) { this.saveDirty = false; this.saveGame(); } }
     this._updatePlayerVisual(dt, elapsed);
+    this._updateFpViewModel(dt, elapsed);
     this._updateCamera(dt, elapsed);
-    const markers = [...this.missions.getMarkers(), ...this.events.getMarkers()];
+    const markers = [...this.missions.getMarkers(), ...this.events.getMarkers(), ...this.heist.getMarkers()];
     this._syncMarkers(markers, elapsed);
     this._updatePrompt();
     this.city.update(elapsed, this.camera);
@@ -955,17 +1111,40 @@ export class Game {
   _adaptQuality(dt) {
     if (document.hidden) return;
     this.fpsAccum += dt; this.fpsFrames++;
-    if (this.fpsFrames >= 150) {
+    if (this.fpsFrames >= 90) {
       const avg = this.fpsAccum / this.fpsFrames; this.fpsAccum = 0; this.fpsFrames = 0;
-      if (avg > 0.034 && this.qualityLevel > 0) {
-        this.qualityLevel = 0; const w = window.innerWidth, h = window.innerHeight;
-        this.dpr = 1.0; this.renderer.setPixelRatio(1.0); this.renderer.setSize(w, h);
-        // Ease the living-city load for integrated GPUs: still busy, just lighter.
-        this.vehicles.targetTraffic = 21; this.peds.targetCiv = 58;
-        for (const v of this.vehicles.traffic.slice(21)) this.vehicles.remove(v);
-        this.ui.toast('已自动切换至流畅模式 · 降低分辨率与部分人流密度', 'info', 2600);
+      if (avg > 0.036 && this.qualityLevel > 0) {
+        this.qualityLevel = 0; this._setQuality(0.86, 20, 62);
+        this.ui.toast('已自动切换至流畅模式 · 渲染分辨率 86% · 人流/车流略减', 'info', 2600);
+      } else if (avg > 0.046 && this.qualityLevel === 0) {
+        this.qualityLevel = -1; this._setQuality(0.72, 15, 46);
+        this.ui.toast('已切换至极速模式 · 渲染分辨率 72% · 保留核心车流与路人', 'info', 2400);
       }
     }
+  }
+  _setQuality(scale, trafficTarget, civTarget) {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.dpr = scale; this.renderer.setPixelRatio(scale); this.renderer.setSize(w, h);
+    this.vehicles.targetTraffic = trafficTarget; this.peds.targetCiv = civTarget;
+    for (const v of this.vehicles.traffic.slice(trafficTarget)) this.vehicles.remove(v);
+    const civs = this.peds.peds.filter(q => q.active && q.style === 'civ' && !q.isMugger && !q.reserved);
+    if (civs.length > civTarget) {
+      const c = this.getPlayerPos();
+      civs.sort((a, b) => Math.hypot(b.x - c.x, b.z - c.z) - Math.hypot(a.x - c.x, a.z - c.z));
+      for (const q of civs.slice(0, civs.length - civTarget)) this.peds.deactivate(q);
+    }
+  }
+  _warmupPoliceShaders() {
+    // First-time shader compilation for the pooled police cruisers used to land
+    // on the very frame the squad cars appeared after a hit. Compile their
+    // materials up front while the title screen is still covering the scene.
+    const pool = this.vehicles.policePool || [];
+    if (!pool.length) return;
+    try {
+      for (const v of pool) v.mesh.visible = true;
+      this.renderer.compile(this.scene, this.camera);
+    } catch (err) { /* warm-up is best effort */ }
+    for (const v of pool) v.mesh.visible = false;
   }
 }
 

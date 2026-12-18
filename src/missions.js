@@ -422,6 +422,7 @@ export class StreetEvents {
 
   update(dt, elapsed) {
     const g = this.game, pp = g.getPlayerPos();
+    if (g.heist && g.heist.phase === 'active') this.cooldown = Math.max(this.cooldown, 14);
     // spawn new events
     this.cooldown -= dt;
     if (this.cooldown <= 0 && this.active.length < 2) {

@@ -104,6 +104,13 @@ export function mulberry32(seed) {
 function pick(rnd, arr) { return arr[Math.floor(rnd() * arr.length)]; }
 function range(rnd, a, b) { return a + rnd() * (b - a); }
 
+function paintGeometry(geo, hex) {
+  const c = new THREE.Color(hex), n = geo.attributes.position.count, arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
 // ---------------------------------------------------------------------------
 // Canvas art helpers
 // ---------------------------------------------------------------------------
@@ -454,6 +461,8 @@ export class City {
     this.streetLights = [];
     this.billboardSpots = [];
     this.batches = new Map();
+    this._bodyMap = new Map();
+    this._signMap = new Map();
     this.pier = { xMin: 698, xMax: 850, zMin: 382, zMax: 402 };
     this._buildGraph();
     this._buildAll();
@@ -536,7 +545,29 @@ export class City {
     this._buildPalms();
     this._buildStreetLights();
     this._buildCrosswalks();
+    this._buildStreetFurniture();
+    this._buildMurals();
     this._flushBatches();
+    this._flushMerged(this._signMap);
+    this._flushMerged(this._bodyMap);
+  }
+
+  _addBodyGeo(mat, geo, x, y, z) {
+    geo.translate(x, y, z);
+    let arr = this._bodyMap.get(mat); if (!arr) { arr = []; this._bodyMap.set(mat, arr); }
+    arr.push(geo);
+  }
+  _addSignPlane(mat, w, h, x, y, z, rotY) {
+    const g = new THREE.PlaneGeometry(w, h); g.rotateY(rotY); g.translate(x, y, z);
+    let arr = this._signMap.get(mat); if (!arr) { arr = []; this._signMap.set(mat, arr); }
+    arr.push(g);
+  }
+  _flushMerged(map) {
+    for (const [mat, arr] of map) {
+      const merged = mergeGeometries(arr, false); if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat); this.scene.add(mesh);
+    }
+    map.clear();
   }
 
   _buildSky() {
@@ -872,6 +903,7 @@ export class City {
     S.set('-480,200', { type: 'safehouse' });
     S.set('535,320', { type: 'club' });
     S.set('-44,-100', { type: 'mansion' });
+    S.set('-370,-40', { type: 'bank' });
     S.set('-370,80', { type: 'park', name: 'PALM COURT' });
     S.set('305,80', { type: 'park', name: 'LUNA GARDENS' });
     S.set('-590,-280', { type: 'portYard' });
@@ -969,7 +1001,11 @@ export class City {
   }
 
   _frontOf(bld, block) {
-    // Return a facade facing the nearest street.
+    return this._frontsOf(bld, block)[0];
+  }
+
+  _frontsOf(bld, block) {
+    // All four street-facing facades, nearest first.
     const l = bld.x - bld.w / 2, r = bld.x + bld.w / 2, n = bld.z - bld.d / 2, s = bld.z + bld.d / 2;
     const opts = [
       { side: 'w', dist: l - (block.sx0), x: l, z: bld.z, rot: -Math.PI / 2 },
@@ -977,10 +1013,10 @@ export class City {
       { side: 'n', dist: n - block.sz0, x: bld.x, z: n, rot: Math.PI },
       { side: 's', dist: block.sz1 - s, x: bld.x, z: s, rot: 0 },
     ];
-    if (block.__frontSide === 'n') return { side: 'n', dist: 0, x: bld.x, z: n, rot: Math.PI };
-    if (block.__frontSide === 's') return { side: 's', dist: 0, x: bld.x, z: s, rot: 0 };
+    if (block.__frontSide === 'n') return [{ side: 'n', dist: 0, x: bld.x, z: n, rot: Math.PI }];
+    if (block.__frontSide === 's') return [{ side: 's', dist: 0, x: bld.x, z: s, rot: 0 }];
     opts.sort((a, b) => a.dist - b.dist);
-    return opts[0];
+    return opts;
   }
 
   _addBuilding(bld, rnd, shop) {
@@ -997,8 +1033,7 @@ export class City {
     const trimMat = this._trimMat(pal);
     const plinthH = shop ? 4.1 : 0;
     const bodyH = Math.max(2, h - plinthH);
-    const body = add(new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, d), bodyMat));
-    body.position.set(x, plinthH + bodyH / 2 + 0.06, z);
+    this._addBodyGeo(bodyMat, new THREE.BoxGeometry(w, bodyH, d), x, plinthH + bodyH / 2 + 0.06, z);
     if (plinthH > 0) {
       this._addBatch('plinth', x, plinthH / 2 + 0.06, z, w + 0.45, plinthH, d + 0.45, new THREE.Color(pal.wall).multiplyScalar(0.72));
     }
@@ -1010,8 +1045,7 @@ export class City {
     if ((style === 'glass' || (style === 'artdeco' && h > 35)) && h > 30) {
       const topH = h * 0.16, topW = w * 0.58, topD = d * 0.58;
       const topMat = style === 'glass' ? lab.facadeMaterial('glass', 3, 0, Math.round(topW / 5), Math.round(topH / 3.8)) : bodyMat;
-      const cap = add(new THREE.Mesh(new THREE.BoxGeometry(topW, topH, topD), topMat));
-      cap.position.set(x, h + topH / 2 + 0.1, z);
+      this._addBodyGeo(topMat, new THREE.BoxGeometry(topW, topH, topD), x, h + topH / 2 + 0.1, z);
       this._addBatch('roof', x, h + topH + 0.18, z, topW + 0.5, 0.35, topD + 0.5, roofColor);
       if (h > 55 && rnd() < 0.7) {
         this._addBatch('mast', x, h + topH + 6.3, z, 1, 1, 1, 0xffffff);
@@ -1023,6 +1057,11 @@ export class City {
     const nx = front.side === 'w' ? -1 : front.side === 'e' ? 1 : 0, nz = front.side === 'n' ? -1 : front.side === 's' ? 1 : 0;
     if (shop) {
       this._addShopfront(bld, front, pal, trimMat, name, rnd);
+      // Corner buildings get real shop fronts on every street-facing side, not a blank plinth.
+      for (const f of this._frontsOf(bld, bld.block)) {
+        if (f === front || f.dist > 7.6) continue;
+        this._addShopfront(bld, f, pal, trimMat, name, rnd, true);
+      }
     } else {
       // warehouse doors & loading dock accent
       if (style === 'warehouse') {
@@ -1042,19 +1081,21 @@ export class City {
     }
     // neon signs
     if (shop || (style === 'villa' && rnd() < 0.45)) {
-      const neon = lab.neon(name, { color: rnd() < 0.5 ? '#ff6aa8' : '#5df4de', glow: rnd() < 0.5 ? '#ff237e' : '#13d9c2', lines: undefined });
+      // deterministic per-name palette lets signs sharing a texture be merged into one draw call
+      const nh = [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+      const pinkSign = (nh & 1) === 0;
+      const neon = lab.neon(name, { color: pinkSign ? '#ff6aa8' : '#5df4de', glow: pinkSign ? '#ff237e' : '#13d9c2' });
       const sw = Math.min(w * 0.6, 11), sh = sw * 0.24;
-      const sign = add(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), neon.mat));
-      sign.position.set(front.x + nx * 0.3, shop ? 4.6 : h + 1.25, front.z + nz * 0.3); sign.rotation.y = front.rot;
+      this._addSignPlane(neon.mat, sw, sh, front.x + nx * 0.3, shop ? 4.6 : h + 1.25, front.z + nz * 0.3, front.rot);
       this.signMats.push({ mat: neon.mat, phase: rnd() * 10 });
       if ((bld.district === 'oceanBeach' || bld.district === 'washington' || bld.district === 'vicePoint') && h > 15) {
-        const blade = lab.neon(name, { vertical: true, color: rnd() < 0.5 ? '#ffdd7e' : '#63f5e0', glow: rnd() < 0.5 ? '#ff8d27' : '#13c9bd' });
+        const goldBlade = (nh & 2) === 0;
+        const blade = lab.neon(name, { vertical: true, color: goldBlade ? '#ffdd7e' : '#63f5e0', glow: goldBlade ? '#ff8d27' : '#13c9bd' });
         const bh = Math.min(8.6, h * 0.42), bw = bh * 0.29;
-        const vp = add(new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), blade.mat));
         const along = w * 0.36;
-        if (front.side === 'w' || front.side === 'e') vp.position.set(front.x + nx * 0.34, Math.max(9.4, h * 0.62), z - along);
-        else vp.position.set(x - along, Math.max(9.4, h * 0.62), front.z + nz * 0.34);
-        vp.rotation.y = front.rot; this.signMats.push({ mat: blade.mat, phase: rnd() * 10 });
+        if (front.side === 'w' || front.side === 'e') this._addSignPlane(blade.mat, bw, bh, front.x + nx * 0.34, Math.max(9.4, h * 0.62), z - along, front.rot);
+        else this._addSignPlane(blade.mat, bw, bh, x - along, Math.max(9.4, h * 0.62), front.z + nz * 0.34, front.rot);
+        this.signMats.push({ mat: blade.mat, phase: rnd() * 10 });
       }
     }
     // architectural neon accent strips on hotels/towers
@@ -1084,7 +1125,7 @@ export class City {
     const acol = pick(rnd, awningColors);
     const sideX = front.side === 'w' || front.side === 'e';
     // striped awnings (instanced batch)
-    const nBlocks = Math.max(3, Math.round(len / 3.6));
+    const nBlocks = len < 14 ? 2 : 3;
     for (let i = 0; i < nBlocks; i++) {
       const along = -len * 0.44 + (i + 0.5) * (len * 0.88 / nBlocks);
       const col = i % 2 ? acol : pal.trim;
@@ -1094,7 +1135,7 @@ export class City {
     // glowing shop windows and doors (instanced batch, per-instance colour)
     const warmCols = [0xd49d58, 0xe6ba78, 0xbb8c56, 0xc99854];
     const coolCols = [0x3e9095, 0x50a2a6, 0x367e87];
-    const nW = Math.max(2, Math.floor(len / 5.4));
+    const nW = Math.max(2, Math.floor(len / 11));
     for (let i = 0; i < nW; i++) {
       const along = -len * 0.4 + (i + 0.5) * (len * 0.8 / nW);
       const isDoor = i === Math.floor(nW / 2);
@@ -1114,6 +1155,7 @@ export class City {
     this._buildSafehouse();
     this._buildClub();
     this._buildMansion();
+    this._buildBank();
     this._buildPark('-370,80', 'PALM COURT', 0x2b7e6f);
     this._buildPark('305,80', 'LUNA GARDENS', 0x44765e);
     this._buildParking('420,440');
@@ -1232,6 +1274,214 @@ export class City {
     const gateSign2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.95), signTex.mat); gateSign2.position.set(0, 5.65, -49.35); this.scene.add(gateSign2);
     this.signMats.push({ mat: signTex.mat, phase: 0.7 });
     this.landmarks.mansion = { x: 0, z: -54, building: { x: 0, z: -80, w: 39, d: 25 } };
+  }
+
+  _buildBank() {
+    const add = (m) => { this.scene.add(m); return m; };
+    const cx = -315;
+    const stone = new THREE.MeshStandardMaterial({ color: 0xe7dacb, roughness: 0.72, metalness: 0.04 });
+    const stoneLight = new THREE.MeshStandardMaterial({ color: 0xf2e7da, roughness: 0.62, metalness: 0.04 });
+    const stoneDark = new THREE.MeshStandardMaterial({ color: 0xbfae9f, roughness: 0.78, metalness: 0.05 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd8a94f, roughness: 0.26, metalness: 0.78 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x492c33, roughness: 0.52, metalness: 0.08 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x151827, roughness: 0.48, metalness: 0.34 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x1a4055, roughness: 0.12, metalness: 0.55, emissive: 0x1b3e54, emissiveIntensity: 0.32, transparent: true, opacity: 0.72 });
+    const B = (mat, w, h, d, x, y, z, ry = 0, parent = null) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; (parent || this.scene).add(m); return m; };
+
+    // ---------- marble lobby floor ----------
+    const marble = canvasTexture(512, 512, (ctx, w, h) => {
+      ctx.fillStyle = '#d9c9b8'; ctx.fillRect(0, 0, w, h);
+      const tile = 128;
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+        const alt = (x + y) % 2 === 0;
+        const g = ctx.createLinearGradient(x * tile, y * tile, (x + 1) * tile, (y + 1) * tile);
+        if (alt) { g.addColorStop(0, '#f3e8db'); g.addColorStop(1, '#d6c3b3'); } else { g.addColorStop(0, '#733e4a'); g.addColorStop(1, '#512e3b'); }
+        ctx.fillStyle = g; ctx.fillRect(x * tile, y * tile, tile, tile);
+        ctx.strokeStyle = 'rgba(255,245,228,.35)'; ctx.lineWidth = 3; ctx.strokeRect(x * tile + 2, y * tile + 2, tile - 4, tile - 4);
+        if (alt) {
+          ctx.strokeStyle = 'rgba(197,155,86,.38)'; ctx.lineWidth = 2; ctx.beginPath();
+          ctx.moveTo(x * tile + 24, y * tile + 80); ctx.bezierCurveTo(x * tile + 50, y * tile + 18, x * tile + 92, y * tile + 110, x * tile + 104, y * tile + 32); ctx.stroke();
+        } else {
+          ctx.strokeStyle = 'rgba(231,192,116,.28)'; ctx.lineWidth = 2; ctx.beginPath();
+          ctx.moveTo(x * tile + 22, y * tile + 32); ctx.bezierCurveTo(x * tile + 60, y * tile + 108, x * tile + 90, y * tile + 20, x * tile + 108, y * tile + 96); ctx.stroke();
+        }
+      }
+    });
+    marble.wrapS = marble.wrapT = THREE.RepeatWrapping; marble.repeat.set(8, 7.25);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(65, 58.4), new THREE.MeshStandardMaterial({ map: marble, roughness: 0.34, metalness: 0.15 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.09, 6.1); add(floor);
+
+    // ---------- perimeter walls (hollow ground-floor lobby, tower above) ----------
+    // front wall pieces leave a 3.6 m doorway at x=-315
+    B(stone, 31.7, 7.2, 1.8, -332.65, 3.6, -22.3);
+    B(stone, 31.7, 7.2, 1.8, -297.35, 3.6, -22.3);
+    B(stone, 3.7, 7.2, 1.8, cx, 5.4, -22.3); // header above the doorway
+    B(stoneDark, 31.7, 0.55, 2.0, -332.65, 0.36, -22.25);
+    B(stoneDark, 31.7, 0.55, 2.0, -297.35, 0.36, -22.25);
+    B(stone, 5.1, 7.2, 58.6, -345.95, 3.6, 6.1);
+    B(stone, 5.1, 7.2, 58.6, -284.05, 3.6, 6.1);
+    B(stone, 67, 7.2, 1.8, cx, 3.6, 36.3);
+    B(stone, 67, 7.2, 18.8, cx, 3.6, 46.6);
+    // colliders: wall outlines, doorway stays open
+    this.addCollider(-348.5, -316.8, -23.2, -21.4, 'building');
+    this.addCollider(-313.2, -281.5, -23.2, -21.4, 'building');
+    this.addCollider(-348.5, -343.4, -23.2, 35.4, 'building');
+    this.addCollider(-286.6, -281.5, -23.2, 35.4, 'building');
+    this.addCollider(-348.5, -281.5, 35.4, 56, 'building');
+
+    // ---------- grand entrance facade ----------
+    B(stoneDark, 70.4, 0.36, 3.4, cx, 6.08, -24.15);             // base moulding of entablature
+    B(stoneLight, 71.2, 1.0, 3.4, cx, 6.72, -24.15);             // entablature
+    B(gold, 71.4, 0.12, 3.46, cx, 6.28, -24.15);
+    B(gold, 71.4, 0.12, 3.46, cx, 7.16, -24.15);
+    const columnXs = [-345, -337, -329, -321, -309, -301, -293, -285];
+    for (const x of columnXs) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.66, 5.7, 14), stoneLight); c.position.set(x, 3.45, -25.05); add(c);
+      B(gold, 1.45, 0.22, 1.45, x, 0.72, -25.05); B(stoneDark, 1.5, 0.26, 1.5, x, 0.46, -25.05);
+      B(stoneLight, 1.5, 0.32, 1.5, x, 6.12, -25.05); B(gold, 1.62, 0.13, 1.62, x, 5.94, -25.05);
+      this.addCollider(x - 0.55, x + 0.55, -25.6, -24.5, 'building');
+    }
+    // arched-feel front windows with gold frames and mullions
+    for (const wx of [-339.5, -329.2, -300.8, -290.5]) {
+      B(gold, 2.55, 3.5, 0.16, wx, 3.42, -23.24, Math.PI);
+      B(glass, 2.25, 3.2, 0.09, wx, 3.42, -23.31, Math.PI);
+      B(gold, 0.1, 3.2, 0.12, wx, 3.42, -23.36, Math.PI); B(gold, 2.25, 0.1, 0.12, wx, 3.42, -23.36, Math.PI);
+      B(stoneLight, 2.85, 0.24, 0.45, wx, 1.69, -23.35, Math.PI);
+    }
+    // doorway trim, transom, brass bollards, swung-open glass doors
+    B(gold, 0.34, 3.55, 0.42, -316.94, 1.87, -23.3); B(gold, 0.34, 3.55, 0.42, -313.06, 1.87, -23.3);
+    B(gold, 4.2, 0.4, 0.46, cx, 3.67, -23.3);
+    B(glass, 3.4, 0.55, 0.08, cx, 4.1, -23.3, Math.PI);
+    for (const sx of [-1, 1]) {
+      const bx = cx + sx * 1.0, bz = -23.12;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.0, 10), gold); post.position.set(bx, 0.55, bz); add(post);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), gold); cap.position.set(bx, 1.12, bz); add(cap);
+      this.addCollider(bx - 0.16, bx + 0.16, bz - 0.16, bz + 0.16, 'building');
+      // door leaf hinged at the jamb, swung outward
+      const hinge = new THREE.Group(); hinge.position.set(cx + sx * 1.78, 1.58, -23.12); hinge.rotation.y = -sx * 1.42;
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.9, 0.07), glass); leaf.position.x = -sx * 0.74; hinge.add(leaf);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.11), gold); rail.position.set(-sx * 0.74, 1.25, 0); hinge.add(rail);
+      const rail2 = rail.clone(); rail2.position.y = -1.25; hinge.add(rail2);
+      add(hinge);
+    }
+    // main sign + entrance sign
+    const signMain = this.lab.neon('HARBOR FIRST BANK', { w: 1400, h: 220, color: '#ffe9b3', glow: '#ffae3a', accent: '#63f5e1', plate: 'rgba(11,10,26,.95)' });
+    const mainSign = new THREE.Mesh(new THREE.PlaneGeometry(29, 4.55), signMain.mat); mainSign.position.set(cx, 11.0, -22.72); mainSign.rotation.y = Math.PI; add(mainSign);
+    const signSub = this.lab.neon('SAFE DEPOSIT · VAULT', { w: 900, h: 150, color: '#ffe4ad', glow: '#ff9d3e', accent: '#63f5e1' });
+    const subSign = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 1.56), signSub.mat); subSign.position.set(cx, 5.42, -23.26); subSign.rotation.y = Math.PI; add(subSign);
+    this.signMats.push({ mat: signMain.mat, phase: 0.6 }, { mat: signSub.mat, phase: 2.2 });
+    // upper tower (above the lobby)
+    const upperMat = this.lab.facadeMaterial('artdeco', 5, 0, 14, 9);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(67, 33, 77.8), upperMat); upper.position.set(cx, 7.2 + 16.5, 16.5); add(upper);
+    this._addBatch('roof', cx, 40.35, 16.5, 67.6, 0.32, 78.4, 0x4b3e5b);
+    this._addBatch('trim', cx, 40.05, 16.5, 67.9, 0.46, 78.7, 0xf1e4d4);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(38, 7.2, 46), this.lab.facadeMaterial('artdeco', 5, 0, 8, 2)); cap.position.set(cx, 43.9, 16.5); add(cap);
+    this._addBatch('roof', cx, 47.6, 16.5, 38.7, 0.3, 46.7, 0x4b3e5b);
+    this._addBatch('trim', cx, 47.3, 16.5, 39.1, 0.42, 47.1, 0xf1e4d4);
+    // marquee plaque over the upper tower front
+    const crestTex = this.lab.neon('EST. 1956', { w: 480, h: 110, color: '#ffe8b2', glow: '#ffae3a', bg: false, accent: '#63f5e1' });
+    const crest = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 1.32), crestTex.mat); crest.position.set(cx, 38.6, -22.47); crest.rotation.y = Math.PI; add(crest);
+    this.buildings.push({ x: cx, z: 16.5, w: 68, d: 79, h: 40, district: 'downtown' });
+
+    // red carpet from the street to the teller line
+    const carpet = new THREE.MeshStandardMaterial({ color: 0x7f223b, roughness: 0.93 });
+    const carpetOuter = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 8.3), carpet); carpetOuter.rotation.x = -Math.PI / 2; carpetOuter.position.set(cx, 0.079, -27.7); add(carpetOuter);
+    const carpetInner = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 52.4), carpet); carpetInner.rotation.x = -Math.PI / 2; carpetInner.position.set(cx, 0.096, 4.2); add(carpetInner);
+    for (const sx of [-1, 1]) {
+      B(gold, 0.08, 0.025, 52.4, cx + sx * 1.56, 0.099, 4.2); B(gold, 0.08, 0.025, 8.3, cx + sx * 1.65, 0.082, -27.7);
+    }
+    // planters flanking the red carpet
+    for (const px of [-342, -288]) {
+      B(stoneDark, 2.6, 0.85, 2.6, px, 0.5, -28.1); B(stoneLight, 2.8, 0.16, 2.8, px, 0.98, -28.1);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), new THREE.MeshStandardMaterial({ color: 0x2c7a5e, roughness: 0.92 })); bush.scale.set(1.05, 0.85, 1.05); bush.position.set(px, 1.85, -28.1); add(bush);
+      this.addCollider(px - 1.4, px + 1.4, -29.4, -26.8, 'building');
+    }
+
+    // ---------- interior architecture ----------
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(65, 58.4), new THREE.MeshStandardMaterial({ color: 0x4f3f55, roughness: 0.82, side: THREE.DoubleSide }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, 6.23, 6.1); add(ceil);
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xf7dcae });
+    for (const lx of [-334, -315, -296]) for (const lz of [0.5, 19]) B(lightMat, 9.5, 0.05, 1.7, lx, 6.18, lz);
+    const lobbyLight = new THREE.PointLight(0xffd4a4, 23, 40, 1.75); lobbyLight.position.set(cx, 5.1, 7); add(lobbyLight);
+    const vaultLight = new THREE.PointLight(0xffd8a6, 30, 20, 1.7); vaultLight.position.set(-294, 5.3, 28.6); add(vaultLight);
+    // wainscoting, gilt rails
+    B(wood, 0.14, 1.9, 54.5, -343.32, 1.05, 6.2); B(wood, 0.14, 1.9, 54.5, -286.68, 1.05, 6.2);
+    B(gold, 0.1, 0.1, 54.5, -343.24, 2.05, 6.2); B(gold, 0.1, 0.1, 54.5, -286.76, 2.05, 6.2);
+    B(wood, 60.5, 2.2, 0.14, -318.0, 1.2, 35.33); B(gold, 60.5, 0.1, 0.1, -318.0, 2.36, 35.28);
+    // columns inside the hall
+    for (const px of [-332, -298]) for (const pz of [2, 17]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 6.0, 12), stoneLight); c.position.set(px, 3.1, pz); add(c);
+      B(gold, 1.46, 0.2, 1.46, px, 0.2, pz); B(stoneDark, 1.5, 0.26, 1.5, px, 0.36, pz); B(stoneLight, 1.48, 0.3, 1.48, px, 6.05, pz);
+      this.addCollider(px - 0.6, px + 0.6, pz - 0.6, pz + 0.6, 'building');
+    }
+    // chandelier above the central aisle
+    {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.07, 8, 28), gold); ring.rotation.x = Math.PI / 2; ring.position.set(cx, 5.2, 5.5); add(ring);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const l = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), lightMat); l.position.set(cx + Math.cos(a) * 1.25, 5.15, 5.5 + Math.sin(a) * 1.25); add(l); const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 5), gold); cord.position.set(cx + Math.cos(a) * 1.25, 5.7, 5.5 + Math.sin(a) * 1.25); add(cord); }
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6), gold); stem.position.set(cx, 5.72, 5.5); add(stem);
+    }
+    // bank crest medallion on the marble floor
+    {
+      const medTex = canvasTexture(256, 256, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h); ctx.translate(w / 2, h / 2);
+        ctx.fillStyle = 'rgba(64,29,45,.88)'; ctx.beginPath(); ctx.arc(0, 0, 122, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#d6a64c'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, 111, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 96, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#f4d58b'; ctx.font = '400 130px "Bebas Neue", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HFB', 0, 4);
+      });
+      medTex.wrapS = medTex.wrapT = THREE.ClampToEdgeWrapping;
+      const med = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 4.8), new THREE.MeshBasicMaterial({ map: medTex, transparent: true, depthWrite: false })); med.rotation.x = -Math.PI / 2; med.position.set(cx, 0.102, 6.5); add(med);
+    }
+    // two waiting benches along the sides
+    for (const [bx, bz, len] of [[-337, 11.5, 6.6], [-304.5, 23.5, 6.6]]) {
+      B(wood, len, 0.16, 0.8, bx, 0.58, bz); B(wood, len, 0.72, 0.14, bx, 1.0, bz + 0.36);
+      for (const off of [-len * 0.4, len * 0.4]) B(gold, 0.16, 0.56, 0.7, bx + off, 0.3, bz);
+      this.addCollider(bx - len / 2, bx + len / 2, bz - 0.48, bz + 0.5, 'building');
+    }
+    // teller counter and brass-framed glass screens
+    B(wood, 41.5, 1.05, 1.5, -321.75, 0.6, 31.1); B(stoneLight, 42.1, 0.16, 1.85, -321.75, 1.21, 31.1); B(gold, 42.1, 0.1, 1.87, -321.75, 1.11, 31.1);
+    for (let i = 0; i < 6; i++) B(gold, 0.08, 0.8, 0.06, -341.4 + i * 7.8, 0.64, 30.33);
+    for (const tx of [-336, -326, -316, -306]) {
+      B(glass, 4.8, 2.1, 0.07, tx, 2.45, 31.08);
+      B(gold, 0.1, 2.32, 0.12, tx - 2.45, 2.46, 31.08); B(gold, 0.1, 2.32, 0.12, tx + 2.45, 2.46, 31.08); B(gold, 4.95, 0.12, 0.12, tx, 3.62, 31.08);
+    }
+    B(gold, 41.9, 0.18, 0.2, -321.75, 3.68, 31.08);
+    this.addCollider(-342.5, -301.0, 30.2, 32.0, 'building');
+    const tellNeon = this.lab.neon('TELLERS', { w: 720, h: 160, color: '#ffedbd', glow: '#ffc04e', accent: '#63f5e1' });
+    const tellSign = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 1.9), tellNeon.mat); tellSign.position.set(-323.5, 4.75, 35.27); tellSign.rotation.y = Math.PI; add(tellSign); this.signMats.push({ mat: tellNeon.mat, phase: 1.1 });
+
+    // ---------- vault: circular steel door, wheel and gold interior ----------
+    const mouth = new THREE.Group(); mouth.position.set(-294, 2.94, 35.3); add(mouth);
+    const mouthBack = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 5.5), new THREE.MeshBasicMaterial({ color: 0x090b16 })); mouthBack.rotation.y = Math.PI; mouth.add(mouthBack);
+    for (let row = 0; row < 4; row++) for (let k = 0; k < 4 - row; k++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.36, 0.22), gold); bar.position.set((k - (3 - row) / 2) * 0.9, -1.45 + row * 0.42, -0.06); mouth.add(bar);
+    }
+    const doorGrp = new THREE.Group(); doorGrp.position.set(-294, 3.15, 34.86); add(doorGrp);
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8998ad, roughness: 0.26, metalness: 0.85, emissive: 0x26364d, emissiveIntensity: 0.5 });
+    const steelDark = new THREE.MeshStandardMaterial({ color: 0x3c475c, roughness: 0.32, metalness: 0.8, emissive: 0x151f31, emissiveIntensity: 0.5 });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.52, 2.52, 0.34, 36), steel); disc.rotation.x = Math.PI / 2; doorGrp.add(disc);
+    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.11, 8, 36), steelDark); outerRing.position.z = -0.21; doorGrp.add(outerRing);
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.08, 8, 32), steelDark); innerRing.position.z = -0.22; doorGrp.add(innerRing);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 8), gold); bolt.rotation.x = Math.PI / 2; bolt.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, -0.27); doorGrp.add(bolt); }
+    const vaultWheel = new THREE.Group(); vaultWheel.position.z = -0.36; doorGrp.add(vaultWheel);
+    const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.065, 8, 26), gold); vaultWheel.add(wheelRing);
+    for (let i = 0; i < 3; i++) { const spoke = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.065, 0.07), gold); spoke.rotation.z = i * Math.PI / 3; vaultWheel.add(spoke); }
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.15, 12), gold); wheelHub.rotation.x = Math.PI / 2; vaultWheel.add(wheelHub);
+    const vaultNeon = this.lab.neon('VAULT', { w: 500, h: 150, color: '#ffe9b5', glow: '#ffb23d', accent: '#63f5e1' });
+    const vs = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.55), vaultNeon.mat); vs.position.set(-294, 5.75, 35.22); vs.rotation.y = Math.PI; add(vs); this.signMats.push({ mat: vaultNeon.mat, phase: 3.1 });
+    // small spotlights on the vault door add drama at dusk
+    for (const lx of [-297.5, -290.5]) { const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.35, 8), gold); lamp.position.set(lx, 6.05, 34.95); add(lamp); }
+
+    this.landmarks.bank = {
+      x: cx, z: 16, entrance: { x: cx, z: -26.2 }, center: { x: cx, z: 4 },
+      lobby: { minX: -343.4, maxX: -286.6, minZ: -21.4, maxZ: 35.4 },
+      vault: { x: -294, z: 32.3, r: 4.2 }, vaultDoor: doorGrp, vaultWheel, vaultOpen: 0,
+      staff: {
+        guards: [{ x: -331, z: 8, h: Math.PI }, { x: -300, z: 11, h: Math.PI }, { x: -315, z: 14, h: Math.PI }],
+        tellers: [{ x: -336, z: 33.1, h: Math.PI }, { x: -326, z: 33.1, h: Math.PI }, { x: -316, z: 33.1, h: Math.PI }, { x: -306, z: 33.1, h: Math.PI }],
+        customers: [{ x: -322, z: 19, h: Math.PI }, { x: -308, z: 7, h: 2.4 }, { x: -338, z: 24, h: Math.PI }],
+      },
+    };
   }
 
   _buildPark(key, title, grassColor) {
@@ -1471,7 +1721,7 @@ export class City {
       for (let k = 0; k < 3; k++) this.palms.push({ x: cx + range(rnd, -12, 12), z: cz + range(rnd, -12, 12), s: range(rnd, 0.85, 1.3), rot: rnd() * 6 });
     }
     // Build instanced trunks and fronds
-    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.32, 7.2, 6, 4);
+    const trunkGeo = new THREE.CylinderGeometry(0.17, 0.32, 7.2, 5, 2);
     // gentle curve in the trunk
     const tp = trunkGeo.attributes.position;
     for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 3.6; const bend = Math.pow(y / 7.2, 2) * 0.55; tp.setX(i, tp.getX(i) + bend); }
@@ -1494,7 +1744,7 @@ export class City {
     const leafGeos = [];
     const nLeaves = 8;
     for (let i = 0; i < nLeaves; i++) {
-      const g = new THREE.PlaneGeometry(1.35, 4.8, 1, 6);
+      const g = new THREE.PlaneGeometry(1.35, 4.8, 1, 2);
       // orient leaf: plane XY, length along Y. pivot at inner end; bend along Y
       g.translate(0, 2.4, 0);
       const p = g.attributes.position;
@@ -1539,7 +1789,7 @@ export class City {
     const merged = mergeGeometries([poleGeo, armGeo], false);
     const poles = new THREE.InstancedMesh(merged, poleMat, lights.length);
     // rounded warm lamp sphere
-    const bulbGeo = new THREE.SphereGeometry(0.25, 8, 6);
+    const bulbGeo = new THREE.SphereGeometry(0.25, 6, 4);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd899, toneMapped: false });
     const bulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, lights.length);
     const dummy = new THREE.Object3D();
@@ -1550,6 +1800,188 @@ export class City {
     poles.instanceMatrix.needsUpdate = true; bulbs.instanceMatrix.needsUpdate = true;
     this.scene.add(poles); this.scene.add(bulbs);
     this.streetLights = lights;
+  }
+
+  // -------------------------------------------------------------------------
+  // Street furniture: traffic signals, hydrants, benches, planters (instanced)
+  // -------------------------------------------------------------------------
+
+  _buildStreetFurniture() {
+    const rnd = mulberry32(0x5ee7ca1e);
+    const dummy = new THREE.Object3D();
+    const partBox = (arr, w, h, d, hex, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); paintGeometry(g, hex); arr.push(g); };
+    const partCyl = (arr, rt, rb, h, seg, hex, x, y, z, rx = 0, rz = 0) => { const g = new THREE.CylinderGeometry(rt, rb, h, seg); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); g.translate(x, y, z); paintGeometry(g, hex); arr.push(g); };
+    const partSphere = (arr, r, hex, x, y, z, sx = 1, sy = 1, sz = 1, ws = 6, hs = 4) => { const g = new THREE.SphereGeometry(r, ws, hs); g.scale(sx, sy, sz); g.translate(x, y, z); paintGeometry(g, hex); arr.push(g); };
+    const makeInstanced = (parts, material, items) => {
+      const geo = mergeGeometries(parts, false); const mesh = new THREE.InstancedMesh(geo, material, items.length);
+      items.forEach((it, i) => { dummy.position.set(it.x, it.y, it.z); dummy.rotation.set(0, it.rot || 0, 0); dummy.scale.setScalar(it.s || 1); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); });
+      mesh.instanceMatrix.needsUpdate = true; mesh.frustumCulled = false; this.scene.add(mesh); return mesh;
+    };
+
+    // --- traffic signals on two diagonal corners of every junction ---
+    const sig = [];
+    partCyl(sig, 0.075, 0.1, 4.9, 6, 0x2c3143, 0, 2.45, 0);
+    partBox(sig, 2.45, 0.085, 0.085, 0x2c3143, 1.22, 4.76, 0);
+    partBox(sig, 0.11, 0.34, 0.11, 0x2c3143, 0.08, 4.93, 0);
+    partBox(sig, 0.36, 0.98, 0.3, 0x181b29, 2.26, 4.2, 0);
+    partBox(sig, 0.42, 0.07, 0.36, 0x3a3f54, 2.26, 4.76, 0);
+    for (const zz of [-0.162, 0.162]) {
+      partSphere(sig, 0.083, 0xff445e, 2.26, 4.51, zz, 1, 1, 0.55, 5, 3);
+      partSphere(sig, 0.083, 0xffc44d, 2.26, 4.2, zz, 1, 1, 0.55, 5, 3);
+      partSphere(sig, 0.083, 0x4de2a0, 2.26, 3.89, zz, 1, 1, 0.55, 5, 3);
+    }
+    const sigGeo = mergeGeometries(sig, false);
+    const sigItems = [];
+    let si = 0;
+    for (const n of this.nodes.values()) {
+      const c = (si++ % 2) ? 1 : -1;
+      sigItems.push({ x: n.x + c * (CFG.ROAD_HALF + 1.38), y: 0.07, z: n.z + c * (CFG.ROAD_HALF + 1.38), rot: Math.atan2(c, -c) });
+    }
+    const sigMesh = new THREE.InstancedMesh(sigGeo, new THREE.MeshBasicMaterial({ vertexColors: true }), sigItems.length);
+    sigItems.forEach((it, i) => { dummy.position.set(it.x, it.y, it.z); dummy.rotation.set(0, it.rot, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); sigMesh.setMatrixAt(i, dummy.matrix); });
+    sigMesh.instanceMatrix.needsUpdate = true; sigMesh.frustumCulled = false; this.scene.add(sigMesh);
+
+    // --- fire hydrants ---
+    const hyd = [];
+    partCyl(hyd, 0.16, 0.2, 0.58, 8, 0xc94e5c, 0, 0.35, 0);
+    partSphere(hyd, 0.19, 0xc94e5c, 0, 0.67, 0, 1, 0.8, 1);
+    partCyl(hyd, 0.08, 0.1, 0.62, 7, 0xa63d4a, 0, 0.48, 0, 0, Math.PI / 2);
+    partCyl(hyd, 0.11, 0.11, 0.1, 8, 0xd9b56e, 0, 0.78, 0);
+    partCyl(hyd, 0.2, 0.22, 0.1, 9, 0x9a3b47, 0, 0.06, 0);
+    const hydItems = [];
+    let hi = 0;
+    for (const n of this.nodes.values()) {
+      const sx = (hi++ % 2) ? 1 : -1;
+      hydItems.push({ x: n.x + sx * (CFG.ROAD_HALF + 1.65), y: 0.06, z: n.z - sx * (CFG.ROAD_HALF + 1.65), rot: rnd() * 6 });
+    }
+    for (const e of this.edges) {
+      if (e.bridge || rnd() < 0.55) continue;
+      const t = 0.18 + rnd() * 0.64, side = rnd() < 0.5 ? 1 : -1, lat = side * 9.95;
+      hydItems.push({ x: e.x1 + (e.x2 - e.x1) * t - e.dz * lat, y: 0.06, z: e.z1 + (e.z2 - e.z1) * t + e.dx * lat, rot: rnd() * 6 });
+    }
+    makeInstanced(hyd, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }), hydItems);
+
+    // --- benches along the pavements ---
+    const bench = [];
+    for (let k = 0; k < 3; k++) partBox(bench, 1.95, 0.055, 0.135, k === 1 ? 0x8f6657 : 0x78554c, 0, 0.48, -0.19 + k * 0.19);
+    partBox(bench, 1.95, 0.12, 0.06, 0x8f6657, 0, 0.74, 0.31); partBox(bench, 1.95, 0.12, 0.06, 0x78554c, 0, 0.91, 0.35);
+    for (const sx of [-0.74, 0.74]) { partBox(bench, 0.085, 0.46, 0.52, 0x293042, sx, 0.23, 0.02); partBox(bench, 0.085, 0.52, 0.065, 0x293042, sx, 0.74, 0.32); }
+    const benchItems = [];
+    for (const e of this.edges) {
+      if (e.bridge) continue;
+      const count = Math.floor(e.length / 42);
+      if (count < 1) continue;
+      for (let k = 0; k < count; k++) {
+        if (rnd() < 0.45) continue;
+        const t = (k + 0.5) / count + (rnd() - .5) * 0.14, side = rnd() < 0.5 ? 1 : -1, lat = side * 9.95;
+        const x = e.x1 + (e.x2 - e.x1) * t - e.dz * lat, z = e.z1 + (e.z2 - e.z1) * t + e.dx * lat;
+        // keep the bank's red carpet and the nightclub approach clear
+        if (Math.abs(z + 40) < 9 && x > -352 && x < -278) continue;
+        if (Math.abs(z - 332) < 8 && x > 548 && x < 610) continue;
+        const rot = Math.atan2(-side * e.dz, side * e.dx);
+        benchItems.push({ x, y: 0.065, z, rot });
+        const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot));
+        this.addCollider(x - (c * 0.98 + s * 0.34), x + (c * 0.98 + s * 0.34), z - (s * 0.98 + c * 0.34), z + (s * 0.98 + c * 0.34), 'prop');
+      }
+    }
+    makeInstanced(bench, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0.06 }), benchItems);
+
+    // --- stone planters with flowering shrubs ---
+    const planter = [];
+    partBox(planter, 1.35, 0.62, 1.35, 0xc7b4a5, 0, 0.31, 0); partBox(planter, 1.5, 0.14, 1.5, 0xe5d5c5, 0, 0.66, 0);
+    partSphere(planter, 0.62, 0x2d7c5e, 0, 1.16, 0, 1.05, 0.86, 1.05); partSphere(planter, 0.42, 0x3e9270, 0.28, 1.05, 0.22, 1, 0.9, 1);
+    partSphere(planter, 0.095, 0xff7aa8, -0.25, 1.53, 0.16); partSphere(planter, 0.08, 0xffd36c, 0.34, 1.48, -0.2); partSphere(planter, 0.08, 0xfff0dd, 0.1, 1.58, 0.33);
+    const planterItems = [];
+    for (const e of this.edges) {
+      if (e.bridge || rnd() < 0.68) continue;
+      const t = 0.2 + rnd() * 0.6, side = rnd() < 0.5 ? 1 : -1, lat = side * 9.92;
+      const x = e.x1 + (e.x2 - e.x1) * t - e.dz * lat, z = e.z1 + (e.z2 - e.z1) * t + e.dx * lat;
+      if (Math.abs(z + 40) < 9 && x > -352 && x < -278) continue;
+      planterItems.push({ x, y: 0.065, z, rot: rnd() * 6 });
+    }
+    makeInstanced(planter, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.03 }), planterItems);
+  }
+
+  // -------------------------------------------------------------------------
+  // Hand-painted street murals on Bahama-pink / art-district walls
+  // -------------------------------------------------------------------------
+
+  _buildMurals() {
+    const tex = (draw) => { const t = canvasTexture(640, 400, draw); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+    const fonts = '"Bebas Neue", "Arial Narrow", sans-serif';
+    const designs = [
+      tex((c, w, h) => {
+        const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b687c'); g.addColorStop(.6, '#1bb7b5'); g.addColorStop(1, '#24d6bd'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#ffd15c'; c.beginPath(); c.arc(w * .72, h * .42, 115, 0, 7); c.fill();
+        c.fillStyle = '#f1478a'; for (let i = 0; i < 5; i++) { c.fillRect(0, h * .42 + 55 + i * 18, w, 8 - i); }
+        c.fillStyle = '#151126'; for (const [tx, th] of [[80, 230], [125, 175], [175, 255], [225, 150], [275, 205], [60, 290]]) { c.fillRect(tx, h - th, 14, th - 55); }
+        c.fillStyle = '#0a2d3a'; c.beginPath(); c.ellipse(415, 275, 46, 18, -.35, 0, 7); c.fill();
+        c.strokeStyle = '#fff0d5'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(110, 180); c.quadraticCurveTo(230, 70, 310, 148); c.quadraticCurveTo(350, 185, 420, 150); c.stroke();
+        c.fillStyle = '#fff4df'; c.font = `italic 400 122px ${fonts}`; c.textAlign = 'right'; c.fillText('HABANA', w - 30, 110);
+        c.fillStyle = '#ffd15c'; c.font = `400 62px ${fonts}`; c.fillText('SUNSET · 1986', w - 36, h - 26);
+      }),
+      tex((c, w, h) => {
+        const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#271342'); g.addColorStop(1, '#86345f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#ff75ac'; c.beginPath(); c.ellipse(255, 225, 105, 68, -.2, 0, 7); c.fill();
+        c.strokeStyle = '#ff75ac'; c.lineWidth = 30; c.lineCap = 'round'; c.beginPath(); c.moveTo(325, 218); c.bezierCurveTo(425, 160, 355, 70, 445, 84); c.stroke();
+        c.fillStyle = '#ff75ac'; c.beginPath(); c.arc(448, 84, 27, 0, 7); c.fill();
+        c.fillStyle = '#ffd36e'; c.beginPath(); c.moveTo(470, 78); c.lineTo(528, 98); c.lineTo(472, 108); c.fill();
+        c.strokeStyle = '#57d8c5'; c.lineWidth = 9; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(180 + i * 18, 290); c.lineTo(180 + i * 18, 380); c.stroke(); }
+        c.fillStyle = '#fff0dc'; c.font = `italic 400 108px ${fonts}`; c.textAlign = 'left'; c.fillText('FLAMINGO', 30, 108);
+        c.fillStyle = '#57d8c5'; c.font = `400 42px ${fonts}`; c.fillText('LITTLE HAVANA', 36, 152);
+      }),
+      tex((c, w, h) => {
+        const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0d2143'); g.addColorStop(1, '#123559'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+        for (let k = 0; k < 7; k++) {
+          const col = ['#42e5d0', '#ff5f9f', '#ffd166', '#667fff'][k % 4];
+          c.strokeStyle = col; c.lineWidth = 8; c.beginPath();
+          for (let x = 0; x <= w; x += 16) { const y = 225 + k * 20 + Math.sin(x * .025 + k * 1.3) * 16; if (x === 0) c.moveTo(x, y); else c.lineTo(x, y); } c.stroke();
+        }
+        c.fillStyle = '#ff7ea9'; c.beginPath(); c.arc(w * .76, 140, 86, Math.PI, 0); c.fill(); c.fillStyle = '#0d2143'; for (let i = 0; i < 4; i++) c.fillRect(w * .76 - 90, 88 + i * 18, 180, 5);
+        c.fillStyle = '#fff1df'; c.font = `italic 400 116px ${fonts}`; c.fillText('NEON TIDES', 30, 104);
+        c.fillStyle = '#42e5d0'; c.font = `400 38px ${fonts}`; c.fillText('THE ART DISTRICT', 36, 150);
+      }),
+      tex((c, w, h) => {
+        c.fillStyle = '#20142e'; c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#ff784f' : '#ffd15c'; c.beginPath(); c.moveTo(-40 + i * 58, 0); c.lineTo(45 + i * 58, 0); c.lineTo(340 + i * 58, h); c.lineTo(255 + i * 58, h); c.fill(); }
+        c.save(); c.translate(w * .69, h * .5); c.rotate(-.12); c.fillStyle = 'rgba(16,12,28,.92)'; c.fillRect(-216, -64, 430, 128); c.restore();
+        c.save(); c.translate(w * .69, h * .5); c.rotate(-.12); c.fillStyle = '#fff3dc'; c.textAlign = 'center'; c.font = `italic 400 108px ${fonts}`; c.fillText('COPPERHEAD', 0, 14); c.fillStyle = '#ff7a52'; c.font = `400 32px ${fonts}`; c.fillText('V8 · KEEP THE MOTOR RUNNING', 0, 53); c.restore();
+        c.strokeStyle = '#65f5e2'; c.lineWidth = 10; c.strokeRect(15, 15, w - 30, h - 30);
+      }),
+      tex((c, w, h) => {
+        c.fillStyle = '#f4e1c6'; c.fillRect(0, 0, w, h);
+        c.fillStyle = '#eb5c57'; c.beginPath(); c.arc(w * .28, h * .52, 122, 0, 7); c.fill();
+        c.fillStyle = '#f4e1c6'; c.beginPath(); c.arc(w * .335, h * .45, 102, 0, 7); c.fill();
+        c.fillStyle = '#3a9b9c'; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(w * .28 + Math.cos(i * 1.05) * 155, h * .52 + Math.sin(i * 1.05) * 155, 11, 0, 7); c.fill(); }
+        c.fillStyle = '#342139'; c.font = `italic 400 142px ${fonts}`; c.textAlign = 'right'; c.fillText('LA LUNA', w - 28, 165); c.fillStyle = '#c34c52'; c.font = `400 44px ${fonts}`; c.fillText('CAFÉ · MÚSICA · SALSA', w - 34, 222); c.fillText('ABIERTO HASTA TARDE', w - 34, 278);
+      }),
+      tex((c, w, h) => {
+        c.fillStyle = '#1b1238'; c.fillRect(0, 0, w, h);
+        const cols = ['#ff61a4', '#5bf0dc', '#ffd46a', '#8678ff'];
+        for (let i = 0; i < 7; i++) { const x = i * 105 - 20, y = (i % 2) ? 40 : h - 150; c.fillStyle = cols[i % 4]; c.beginPath(); c.moveTo(x, y + 110); c.lineTo(x + 78, y); c.lineTo(x + 156, y + 110); c.fill(); c.fillStyle = '#1b1238'; c.beginPath(); c.moveTo(x + 28, y + 110); c.lineTo(x + 78, y + 38); c.lineTo(x + 128, y + 110); c.fill(); }
+        c.fillStyle = '#fff4df'; c.font = `italic 400 128px ${fonts}`; c.textAlign = 'center'; c.fillText('VICE POINT', w / 2, 228); c.fillStyle = '#5bf0dc'; c.font = `400 40px ${fonts}`; c.fillText('WHERE THE NIGHT NEVER ENDS', w / 2, 282);
+      }),
+    ];
+    const rnd = mulberry32(0x4d757261);
+    const districts = ['littleHavana', 'littleHavana', 'littleHavana', 'art', 'art', 'art'];
+    const pool = this.buildings.filter(b => b.h >= 12 && b.h < 38 && !b.block?.__frontSide && (b.district === 'littleHavana' || b.district === 'art'));
+    this.murals = [];
+    let placed = 0;
+    for (const d of districts) {
+      const list = pool.filter(b => b.district === d && !b.__mural);
+      if (!list.length) continue;
+      const b = list[Math.floor(rnd() * list.length)]; b.__mural = true;
+      // Painted high on the street-facing facade, above the neon shop sign and awnings.
+      const side = b.front.side;
+      const nx = side === 'e' ? 1 : side === 'w' ? -1 : 0, nz = side === 's' ? 1 : side === 'n' ? -1 : 0;
+      const faceLen = (side === 'e' || side === 'w') ? b.d : b.w;
+      const height = Math.min(5.4, b.h - 8.4), width = Math.min(faceLen * 0.6, height / 0.625);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: designs[placed % designs.length], roughness: 0.8, metalness: 0.02, emissive: 0xffffff, emissiveMap: designs[placed % designs.length], emissiveIntensity: 0.18 }));
+      const mx = b.front.x + nx * 0.34, mz = b.front.z + nz * 0.34, my = 6.15 + height / 2;
+      m.position.set(mx, my, mz); m.rotation.y = b.front.rot; this.scene.add(m);
+      this.murals.push({ x: mx, z: mz, side, district: b.district, width, height, nx, nz });
+      placed++;
+    }
   }
 
   // -------------------------------------------------------------------------

@@ -30,7 +30,7 @@ async function takeOffer() {
   return await ev(() => window.__NEON__.game.missions.active ? { title: window.__NEON__.game.missions.active.def.title, step: window.__NEON__.game.missions.active.step } : null);
 }
 async function quiet() { await ev(() => { const g = window.__NEON__.game; g.events.reset(); g.events.cooldown = 999; g.player.invulnerable = 60; }); }
-await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+await page.goto(process.env.TEST_URL || process.argv[2] || 'http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__NEON__ && !document.getElementById('start-btn').disabled, null, { timeout: 45000 });
 await page.waitForTimeout(500);
 await shot('s0-title');

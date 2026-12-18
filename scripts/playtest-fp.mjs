@@ -1,0 +1,52 @@
+import { chromium } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+mkdirSync('snapshots/v2', { recursive: true });
+const url = process.argv[2] || 'http://127.0.0.1:5174/';
+const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(e.message + '\n' + e.stack?.split('\n').slice(0, 4).join('\n')));
+page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 800)); });
+let fails = 0; const check = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const ev = (fn, arg) => page.evaluate(fn, arg);
+async function shot(name) { await ev(() => { const g = window.__NEON__.game; window.__of = g.frame; g.frame = () => {}; }); await page.waitForTimeout(100); await page.screenshot({ path: `snapshots/v2/${name}.png`, timeout: 30000 }); await ev(() => { const g = window.__NEON__.game; g.frame = window.__of; }); console.log('shot', name); }
+await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+await page.waitForFunction(() => window.__NEON__ && !document.getElementById('start-btn').disabled, null, { timeout: 60000 });
+await page.click('#start-btn'); await page.waitForTimeout(900);
+await ev(() => { const g = window.__NEON__.game; g.events.reset(); g.events.cooldown = 999; g.missions.offerDelay = 999; g.player.invulnerable = 60; });
+let faces = await ev(() => { const g = window.__NEON__.game; return { hasInst: !!g.peds.inst.faceFront, count: Object.keys(g.peds.inst).length, active: g.peds.peds.filter(p => p.active).length }; });
+check(faces.hasInst && faces.count === 8, `peds have faceFront instanced mesh (${JSON.stringify(faces)})`);
+// place player near a fresh pedestrian and look at them
+await ev(() => { const g = window.__NEON__.game; for (const p of g.peds.peds) if (p.active && p.style === 'civ') g.peds.deactivate(p); g.peds.targetCiv = 0; const p = g.peds.spawnAt({ x: -462, z: 222.0, heading: Math.PI, state: 'idle', idleTimer: 20, style: 'civ' }); p.edge = g.city.edges[0]; p.dir = 1; p.side = 1; p.along = 0; window.__faced = p; g.player.x = -462; g.player.z = 216.5; g.player.vx = 0; g.player.vz = 0; g.camYaw = -Math.PI / 2 + 0.03; g.camPitch = 0.06; g.camSnap = true; });
+await page.waitForTimeout(350);
+await shot('02-faces-third');
+await page.keyboard.press('KeyV'); await page.waitForTimeout(350);
+let s = await ev(() => { const g = window.__NEON__.game; return { fp: g.firstPerson, root: g.pRoot.visible, weapon: g.fpWeapon.visible, camY: +g.camera.position.y.toFixed(2), px: +g.player.x.toFixed(1), pz: +g.player.z.toFixed(1), cross: !document.getElementById('crosshair').classList.contains('hidden') }; });
+check(s.fp && !s.root && s.weapon && s.camY > 1.5 && s.cross, `V switches to first person on foot (${JSON.stringify(s)})`);
+await shot('03-fp-foot');
+// aim + fire in FP
+const a0 = await ev(() => window.__NEON__.game.ammo);
+await page.mouse.down({ button: 'right' }); await page.waitForTimeout(150);
+await page.mouse.down({ button: 'left' }); await page.waitForTimeout(180); await page.mouse.up({ button: 'left' }); await page.mouse.up({ button: 'right' }); await page.waitForTimeout(150);
+s = await ev(() => { const g = window.__NEON__.game; return { ammo: g.ammo, kick: g.fpGunKick, fp: g.firstPerson }; });
+check(s.ammo < a0, `firing works in first person (ammo ${a0}->${s.ammo})`);
+await page.keyboard.press('KeyV'); await page.waitForTimeout(250);
+s = await ev(() => { const g = window.__NEON__.game; return { fp: g.firstPerson, root: g.pRoot.visible, weapon: g.fpWeapon.visible }; });
+check(!s.fp && s.root && !s.weapon, 'V returns to third person and restores player avatar');
+// enter car then FP drive
+await ev(() => { const g = window.__NEON__.game; for (const v of g.vehicles.traffic.slice()) g.vehicles.remove(v); g.vehicles.targetTraffic = 0; for (const v of g.vehicles.vehicles.slice()) if (v.name === 'COPPERHEAD V8') { v.pos.set(-470, 0.03, 235); v.heading = 0; } g.player.x = -472.7; g.player.z = 235; g.player.vx = 0; g.player.vz = 0; });
+await page.waitForTimeout(250); await page.keyboard.press('KeyF'); await page.waitForTimeout(350);
+check(await ev(() => window.__NEON__.game.player.onFoot === false), 'entered car');
+await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; v.pos.set(-480, 0.03, 100); v.heading = 0; v.vel.set(0, 0, 0); v.speed = 0; g.camSnap = true; g.player.invulnerable = 60; });
+await page.waitForTimeout(250); await page.keyboard.press('KeyV'); await page.waitForTimeout(250);
+await page.keyboard.down('KeyW'); await page.waitForTimeout(650);
+s = await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; return { fp: g.firstPerson, bodyVisible: v.body.visible, kit: g.fpCarKit.group.visible, cam: g.camera.position.toArray().map(n => +n.toFixed(2)), speed: +v.speed.toFixed(1), weapon: g.fpWeapon.visible }; });
+check(s.fp && !s.bodyVisible && s.kit && !s.weapon, `V in car gives first-person cockpit view (${JSON.stringify(s)})`);
+await shot('04-fp-driving');
+await page.keyboard.up('KeyW');
+await page.keyboard.press('KeyV'); await page.waitForTimeout(250);
+s = await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; return { fp: g.firstPerson, bodyVisible: v.body.visible, kit: g.fpCarKit.group.visible, camY: +g.camera.position.y.toFixed(2) }; });
+check(!s.fp && s.bodyVisible && !s.kit && s.camY > 2.5, `V restores third-person chase camera (${JSON.stringify(s)})`);
+console.log(fails === 0 ? 'FP TESTS PASSED' : `${fails} FP CHECKS FAILED`);
+if (errs.length) console.log('ERRORS\n' + errs.slice(0, 12).join('\n')); else console.log('NO ERRORS');
+await browser.close();

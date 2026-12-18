@@ -7,7 +7,7 @@ export class UIController {
     this.game = null;
     this.subQueue = []; this.subActive = null; this.subTimer = 0; this.subGap = 0;
     this.cashShown = -1; this.wantedShown = -1; this.lastPromptSig = ''; this.lastDistrict = '';
-    this.lastHp = -1; this.lastAr = -1; this.lastAmmo = -1; this.lastMissionSig = ''; this.lastEventsSig = '';
+    this.lastHp = -1; this.lastAr = -1; this.lastAmmo = -1; this.lastMissionSig = ''; this.lastEventsSig = ''; this.lastHeistSig = '';
     this.infoTimer = 0; this.radarTimer = 0; this.districtBannerCooldown = 0;
     this.bannerTimer = null; this.doneTimer = null; this.damageTimer = null; this.cashBumpTimer = null;
     this.startBtn = $('start-btn'); this.startBtnLabel = $('start-btn-label'); this.continueBtn = $('continue-btn');
@@ -17,13 +17,14 @@ export class UIController {
     this.el = {
       districtEn: $('district-en'), districtName: $('district-name'), district: $('district'),
       missionCard: $('mission-card'), mcStep: $('mc-step'), mcTitle: $('mc-title'), mcEn: $('mc-en'), mcObjective: $('mc-objective'), mcDetail: $('mc-detail'), mcProgress: $('mc-progress'), mcDistance: $('mc-distance'),
+      heistCard: $('heist-card'), hcTag: $('hc-tag'), hcStage: $('hc-stage'), hcObjective: $('hc-objective'), hcDetail: $('hc-detail'), hcProgress: $('hc-progress'), hcProgressFill: $('hc-progress-fill'), hcProgressLabel: $('hc-progress-label'), hcFoot: $('hc-foot'),
       eventsPanel: $('events-panel'), phone: $('phone-call'), phoneCaller: $('phone-caller'), phoneSub: $('phone-sub'),
       toasts: $('toasts'), banner: $('banner'), bannerKicker: $('banner-kicker'), bannerTitle: $('banner-title'), bannerSub: $('banner-sub'),
       healthFill: $('health-fill'), healthNum: $('health-num'), armorFill: $('armor-fill'), armorNum: $('armor-num'), ammoNum: $('ammo-num'),
       carHud: $('car-hud'), carName: $('car-name'), speedNum: $('speed-num'), carHpFill: $('car-hp-fill'), carHpLabel: $('car-hp-label'), radioName: $('radio-name'),
       eventTracker: $('event-tracker'), prompt: $('prompt'), promptKey: $('prompt-key'), promptText: $('prompt-text'),
       subtitle: $('subtitle'), subSpeaker: $('sub-speaker'), subText: $('sub-text'),
-      missionComplete: $('mission-complete'), doneTitle: $('done-title'), doneReward: $('done-reward'), doneTime: $('done-time'), doneProgress: $('done-progress'), doneNext: $('done-next'),
+      missionComplete: $('mission-complete'), doneKicker: $('done-kicker'), doneHeading: $('done-heading'), doneTitle: $('done-title'), doneReward: $('done-reward'), doneTime: $('done-time'), doneProgressLabel: $('done-progress-label'), doneProgress: $('done-progress'), doneNext: $('done-next'),
       wasted: $('wasted-screen'), wastedSub: $('wasted-sub'), damage: $('damage-flash'),
       pauseSub: $('pause-sub'), pauseMuteLabel: $('pause-mute-label'), dragHint: $('drag-hint'),
     };
@@ -97,15 +98,31 @@ export class UIController {
   }
 
   missionComplete(info) {
+    this._showResult({
+      kicker: 'MISSION PASSED', heading: '任务完成', title: info.title, reward: info.reward, time: info.time,
+      progress: `${info.index} / ${info.total}`,
+      next: info.index < info.total ? '洛拉稍后会再打来 · 自由探索或留意街头事件' : '主线已完结 · 霓虹港现在任你驰骋', duration: 7000,
+    });
+  }
+  heistComplete(info) {
+    this._showResult({
+      kicker: 'HEIST COMPLETE', heading: '抢劫成功', title: '港湾第一银行',
+      reward: info.loot + info.bonus, time: info.time, progress: `${info.runs} 次得手`, progressLabel: '得手次数 · RUNS',
+      next: `金库 $${info.loot.toLocaleString('en-US')} + 撤离奖金 $${info.bonus.toLocaleString('en-US')} · 银行重新布防后可以再来一次`, duration: 8500,
+    });
+  }
+  _showResult(info) {
     clearTimeout(this.doneTimer);
+    this.el.doneKicker.textContent = info.kicker; this.el.doneHeading.textContent = info.heading;
     this.el.doneTitle.textContent = info.title;
     this.el.doneReward.textContent = `+$${info.reward.toLocaleString('en-US')}`;
     const mm = String(Math.floor(info.time / 60)).padStart(2, '0'), ss = String(info.time % 60).padStart(2, '0');
     this.el.doneTime.textContent = `${mm}:${ss}`;
-    this.el.doneProgress.textContent = `${info.index} / ${info.total}`;
-    this.el.doneNext.textContent = info.index < info.total ? '洛拉稍后会再打来 · 自由探索或留意街头事件' : '主线已完结 · 霓虹港现在任你驰骋';
+    this.el.doneProgress.textContent = info.progress;
+    this.el.doneProgressLabel.textContent = info.progressLabel || '主线进度';
+    this.el.doneNext.textContent = info.next;
     const mc = this.el.missionComplete; mc.classList.remove('hidden'); mc.style.animation = 'none'; void mc.offsetWidth; mc.style.animation = '';
-    this.doneTimer = setTimeout(() => mc.classList.add('hidden'), 7000);
+    this.doneTimer = setTimeout(() => mc.classList.add('hidden'), info.duration || 7000);
   }
   missionCompleteHide() { clearTimeout(this.doneTimer); this.el.missionComplete.classList.add('hidden'); }
   showWasted(show, text) { this.el.wasted.classList.toggle('hidden', !show); if (text) this.el.wastedSub.textContent = text; }
@@ -202,7 +219,7 @@ export class UIController {
       this.infoTimer = 0.2;
       const mh = g.missions.getHud();
       if (!mh) {
-        if (this.lastMissionSig !== '') { this.lastMissionSig = ''; e.missionCard.classList.add('hidden'); }
+        this.lastMissionSig = ''; e.missionCard.classList.add('hidden');
       } else {
         const sig = JSON.stringify(mh);
         if (sig !== this.lastMissionSig) {
@@ -211,6 +228,21 @@ export class UIController {
           e.mcTitle.textContent = mh.title; e.mcEn.textContent = mh.en; e.mcObjective.textContent = mh.label; e.mcDetail.textContent = mh.detail;
           e.mcProgress.textContent = mh.progress ? `${mh.progress.label} ${mh.progress.current} / ${mh.progress.total}` : (mh.target ? `→ ${mh.target.name}` : '');
           e.mcDistance.textContent = mh.dist != null ? (mh.dist >= 1000 ? `${(mh.dist / 1000).toFixed(1)} KM` : `${mh.dist} M`) : '';
+        }
+      }
+      // Harbor First Bank heist card
+      const hh = g.heist ? g.heist.getHud() : null;
+      if (!hh) {
+        this.lastHeistSig = ''; e.heistCard.classList.add('hidden');
+      } else {
+        const hsig = JSON.stringify(hh);
+        if (hsig !== this.lastHeistSig) {
+          this.lastHeistSig = hsig; e.heistCard.classList.remove('hidden');
+          e.hcTag.textContent = hh.tag; e.hcStage.textContent = `${String(hh.stage).padStart(2, '0')} / 03`;
+          e.hcObjective.textContent = hh.objective; e.hcDetail.textContent = hh.detail;
+          e.hcProgressLabel.textContent = hh.progressLabel || ''; e.hcFoot.textContent = hh.foot || '';
+          if (hh.progressPct == null) e.hcProgress.classList.add('hidden');
+          else { e.hcProgress.classList.remove('hidden'); e.hcProgressFill.style.width = `${hh.progressPct}%`; }
         }
       }
       // event chips
@@ -325,7 +357,7 @@ export class UIController {
       if (d > R - 17) { bx *= (R - 17) / d; by *= (R - 17) / d; clamped = true; }
       return { x: R + bx, y: R + by, clamped };
     };
-    const markers = [...g.missions.getMarkers(), ...g.events.getMarkers()];
+    const markers = [...g.missions.getMarkers(), ...g.events.getMarkers(), ...(g.heist ? g.heist.getMarkers() : [])];
     // police
     for (const pol of g.vehicles.police) {
       const b = toRadar(pol.pos.x, pol.pos.z); if (b.clamped) continue;

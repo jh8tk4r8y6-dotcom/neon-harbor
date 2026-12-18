@@ -209,6 +209,11 @@ export class AudioEngine {
   cash() { if (!this.started) return; const t = this.ctx.currentTime; [880, 1175, 1480].forEach((f, i) => this._note(f, t + i * 0.07, 0.16, 'sine', 0.12, this.sfxGain, 0, 0.005)); }
   success() { if (!this.started) return; const t = this.ctx.currentTime; [392, 523.25, 659.25, 783.99].forEach((f, i) => this._note(f, t + i * 0.11, i === 3 ? 0.7 : 0.24, 'triangle', 0.16, this.sfxGain, 2200, 0.01)); }
   fail() { if (!this.started) return; const t = this.ctx.currentTime; [311, 277, 233, 185].forEach((f, i) => this._note(f, t + i * 0.14, 0.3, 'sawtooth', 0.1, this.sfxGain, 900, 0.01)); }
+  bankAlarm() {
+    if (!this.started) return; const t = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) { this._note(i % 2 ? 560 : 760, t + i * 0.17, 0.16, 'square', 0.07, this.sfxGain, 1800, 0.005); this._note(i % 2 ? 280 : 380, t + i * 0.17, 0.16, 'sawtooth', 0.035, this.sfxGain, 900, 0.005); }
+  }
+  vaultOpen() { if (!this.started) return; const t = this.ctx.currentTime; this._noise(t, 0.5, 0.34, 180); this._noise(t + 0.35, 0.7, 0.3, 110); this.beep(70, 0.45, 'sawtooth', 0.22, 42); }
   phone() { if (!this.started) return; const t = this.ctx.currentTime; for (let i = 0; i < 2; i++) { this._note(880, t + i * 0.4, 0.12, 'sine', 0.12, this.sfxGain); this._note(1100, t + 0.15 + i * 0.4, 0.12, 'sine', 0.1, this.sfxGain); } }
   whoosh() { if (!this.started) return; const t = this.ctx.currentTime; const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf; const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(2200, t + 0.35); const g = this.ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4); s.connect(f); f.connect(g); g.connect(this.sfxGain); s.start(t); s.stop(t + 0.42); }
 }

@@ -123,6 +123,8 @@ export class VehicleSystem {
     this._lastCrashSound = 0;
     this.hornCooldown = 0;
     this.startArea = { x: -440, z: 240 };
+    this.policePool = [];
+    this._poolTick = 0;
   }
 
   init() {
@@ -133,6 +135,32 @@ export class VehicleSystem {
     this.spawn({ type: 'van', color: 0x69b7c4, x: 226, z: 388, heading: -Math.PI * 0.5, ai: 'parked', driver: false });
     this.spawnParked(26);
     this.fillTraffic(34, 20, 170, true);
+    // Build a small pool of police cruisers up-front so the first crime does not
+    // stall a frame while geometries/materials are being created.
+    this._buildPolicePool(4);
+  }
+
+  _makeVehicle(type, color, m, opts) {
+    const cfg = CAR_TYPES[type];
+    return {
+      id: this.nextId++, type, cfg, color, mesh: m.group, body: m.body, wheels: m.wheels, steerGroups: m.steer, tailMat: m.tailMat, sirenMats: m.sirenMats,
+      pos: new THREE.Vector3(opts.x || 0, 0.03, opts.z || 0), heading: opts.heading || 0, vel: new THREE.Vector3(), speed: 0,
+      ai: opts.ai || 'parked', driver: !!opts.driver, edge: opts.edge || null, dir: opts.dir || 1, along: opts.along || 0,
+      turn: null, speedTarget: opts.speedTarget || 0, baseSpeed: 0, wheelSpin: 0, steerVis: 0, steerInput: 0, throttleInput: 0, brakeInput: 0, accelVisual: 0,
+      hp: opts.hp || 100, lastHit: 0, siren: !!opts.siren, sirenPhase: 0, stuck: 0, isPolice: type === 'police',
+      parked: opts.ai === 'parked', color, hornTimer: 2 + this.rnd() * 6, driverSpawned: false, goal: null, knockTime: 0, swapCooldown: 0,
+      name: cfg.name, lightsOn: true, waterGuard: 0, wrecked: false, deployed: false,
+    };
+  }
+
+  _buildOnePolice() {
+    const m = createCarMesh('police', 0xf2f1ec, true); m.group.visible = false; this.scene.add(m.group);
+    const v = this._makeVehicle('police', 0xf2f1ec, m, { ai: 'pool' });
+    v.mesh.visible = false; return v;
+  }
+
+  _buildPolicePool(count) {
+    while (this.policePool.length < count) this.policePool.push(this._buildOnePolice());
   }
 
   spawn(opts) {
@@ -141,15 +169,7 @@ export class VehicleSystem {
     const color = opts.color !== undefined ? opts.color : PAINTS[type][Math.floor(this.rnd() * PAINTS[type].length)];
     const m = createCarMesh(type, color, type === 'police');
     this.scene.add(m.group);
-    const v = {
-      id: this.nextId++, type, cfg, color, mesh: m.group, body: m.body, wheels: m.wheels, steerGroups: m.steer, tailMat: m.tailMat, sirenMats: m.sirenMats,
-      pos: new THREE.Vector3(opts.x || 0, 0.03, opts.z || 0), heading: opts.heading || 0, vel: new THREE.Vector3(), speed: 0,
-      ai: opts.ai || 'parked', driver: !!opts.driver, edge: opts.edge || null, dir: opts.dir || 1, along: opts.along || 0,
-      turn: null, speedTarget: opts.speedTarget || 0, baseSpeed: 0, wheelSpin: 0, steerVis: 0, steerInput: 0, throttleInput: 0, accelVisual: 0,
-      hp: opts.hp || 100, lastHit: 0, siren: !!opts.siren, sirenPhase: 0, stuck: 0, isPolice: type === 'police',
-      parked: opts.ai === 'parked', color, hornTimer: 2 + this.rnd() * 6, driverSpawned: false, goal: null, knockTime: 0, swapCooldown: 0,
-      name: cfg.name, lightsOn: true,
-    };
+    const v = this._makeVehicle(type, color, m, opts);
     if (v.edge) {
       const p = this.city.lanePoint(v.edge, v.dir, v.along);
       v.pos.set(p.x, 0.03, p.z);
@@ -289,8 +309,17 @@ export class VehicleSystem {
         const minD = tries < 55 ? 80 : 42, maxD = tries < 55 ? 178 : 290;
         if (d < minD || d > maxD) continue;
         if (this.vehicles.some(v => Math.hypot(v.pos.x - p.x, v.pos.z - p.z) < 7)) continue;
-        const v = this.spawn({ type: 'police', color: 0xf2f1ec, x: p.x, z: p.z, edge: e, dir, along, ai: 'police', driver: true, siren: true });
-        v.heading = Math.atan2(p.dx, p.dz); v.speed = 11; v.speedTarget = 26; v.stuck = 0;
+        let v = this.policePool.pop();
+        if (v) {
+          v.ai = 'police'; v.driver = true; v.siren = true; v.isPolice = true; v.edge = e; v.dir = dir; v.along = along;
+          v.pos.set(p.x, 0.03, p.z); v.heading = Math.atan2(p.dx, p.dz); v.vel.set(0, 0, 0); v.speed = 11; v.speedTarget = 26; v.stuck = 0;
+          v.deployed = false; v.hp = 100; v.turn = null; v.waterGuard = 0; v.wrecked = false; v.brakeInput = 0; v.throttleInput = 0; v.steerInput = 0; v.steerVis = 0; v.knockTime = 0;
+          v.body.visible = true; v.mesh.visible = true; this._syncMesh(v, 0);
+          this.vehicles.push(v); this.police.push(v);
+        } else {
+          v = this.spawn({ type: 'police', color: 0xf2f1ec, x: p.x, z: p.z, edge: e, dir, along, ai: 'police', driver: true, siren: true });
+          v.heading = Math.atan2(p.dx, p.dz); v.speed = 11; v.speedTarget = 26; v.stuck = 0;
+        }
         spawned = true;
       }
       if (!spawned) break;
@@ -600,8 +629,9 @@ export class VehicleSystem {
     if (this.traffic.length < this.targetTraffic) this.fillTraffic(Math.min(this.targetTraffic, this.traffic.length + 2), 85, 195);
     // player contact with parked cars for pushing/stopping
     if (this.current) this._playerVsStaticVehicles(this.current, dt);
-    // cleanup distant police when not wanted
-    if (this.game.wantedLevel === 0 && this.police.length) { /* released by game wanted change */ }
+    // Quietly rebuild reserve police cruisers a few frames apart (never on a crime frame).
+    this._poolTick++;
+    if (this.policePool.length < 4 && this._poolTick % 24 === 0) this.policePool.push(this._buildOnePolice());
   }
 
   _recoverVehicle(v) {

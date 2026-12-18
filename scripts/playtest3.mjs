@@ -13,7 +13,7 @@ async function shot(name) {
   await page.screenshot({ path: `snapshots/${name}.png`, timeout: 30000 });
   await ev(() => { const g = window.__NEON__.game; if (window.__of) g.frame = window.__of; }); console.log('shot', name);
 }
-await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
+await page.goto(process.env.TEST_URL || process.argv[2] || 'http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.__NEON__ && !document.getElementById('start-btn').disabled, null, { timeout: 45000 });
 await ev(() => { localStorage.setItem('neon-harbor-save-v2', JSON.stringify({ version: 2, money: 2345, missionIndex: 2, storyDone: false, ammo: 90, armor: 70, stats: { carjacks: 2, kills: 3 } })); location.reload(); });
 await page.waitForFunction(() => window.__NEON__ && !document.getElementById('start-btn').disabled, null, { timeout: 45000 });

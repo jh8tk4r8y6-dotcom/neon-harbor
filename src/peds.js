@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG, isOnLand, collideCircle, angleLerp, mulberry32, landRectAt } from './world.js';
 
 // ---------------------------------------------------------------------------
@@ -17,6 +18,26 @@ const PANTS = [0x293b5d, 0x354666, 0xd6c5ab, 0xe9e1d7, 0x3b3342, 0x5c7287, 0xc58
 
 function rndPick(arr, rnd = Math.random) { return arr[Math.floor(rnd() * arr.length)]; }
 function wrapAngle(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+
+// Painted solid pieces merged into one vertex-coloured InstancedMesh: eye whites,
+// pupils, eyebrows, nose and lips give every single pedestrian a readable 3D face.
+function makeFaceGeometry() {
+  const parts = [];
+  const add = (geo, hex) => {
+    const c = new THREE.Color(hex); const n = geo.attributes.position.count; const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3)); parts.push(geo);
+  };
+  for (const sx of [-1, 1]) {
+    const white = new THREE.CircleGeometry(0.03, 8); white.scale(1.08, 0.76, 1); white.translate(sx * 0.055, 0.03, 0.164); add(white, 0xf7f0e7);
+    const pupil = new THREE.CircleGeometry(0.0145, 6); pupil.scale(1, 1.25, 1); pupil.translate(sx * 0.055, 0.03, 0.168); add(pupil, 0x1d171c);
+    const brow = new THREE.BoxGeometry(0.074, 0.014, 0.022); brow.rotateZ(sx * -0.14); brow.translate(sx * 0.055, 0.074, 0.169); add(brow, 0x2a2025);
+  }
+  const nose = new THREE.ConeGeometry(0.034, 0.075, 4); nose.rotateX(Math.PI / 2); nose.scale(0.95, 0.85, 1); nose.translate(0, -0.006, 0.157); add(nose, 0xc58f73);
+  const mouth = new THREE.BoxGeometry(0.068, 0.015, 0.02); mouth.translate(0, -0.066, 0.163); add(mouth, 0x9d4d53);
+  const lip = new THREE.BoxGeometry(0.046, 0.009, 0.018); lip.translate(0, -0.078, 0.16); add(lip, 0xb76868);
+  return mergeGeometries(parts, false);
+}
 
 const _rootM = new THREE.Matrix4(), _localM = new THREE.Matrix4(), _outM = new THREE.Matrix4();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -38,21 +59,22 @@ export class PedSystem {
 
   _makeInstances() {
     const mat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.02 });
-    const mk = (geo, count = MAX_PEDS) => {
-      const m = new THREE.InstancedMesh(geo, mat(), count);
+    const mk = (geo, count = MAX_PEDS, material = null) => {
+      const m = new THREE.InstancedMesh(geo, material || mat(), count);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false;
       m.matrixAutoUpdate = false;
       for (let i = 0; i < count; i++) m.setMatrixAt(i, ZERO_M);
       m.instanceMatrix.needsUpdate = true;
       this.scene.add(m); return m;
     };
-    const torso = new THREE.CapsuleGeometry(0.215, 0.34, 4, 8);
-    const head = new THREE.SphereGeometry(0.155, 10, 8);
-    const hair = new THREE.SphereGeometry(0.166, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    const arm = new THREE.CapsuleGeometry(0.073, 0.4, 3, 6); arm.translate(0, -0.27, 0);
-    const leg = new THREE.CapsuleGeometry(0.094, 0.5, 3, 6); leg.translate(0, -0.35, 0);
+    const torso = new THREE.CapsuleGeometry(0.215, 0.34, 3, 7);
+    const head = new THREE.SphereGeometry(0.155, 9, 6);
+    const hair = new THREE.SphereGeometry(0.166, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.42);
+    const arm = new THREE.CapsuleGeometry(0.073, 0.4, 2, 5); arm.translate(0, -0.27, 0);
+    const leg = new THREE.CapsuleGeometry(0.094, 0.5, 2, 5); leg.translate(0, -0.35, 0);
     this.inst = {
       torso: mk(torso), head: mk(head), hair: mk(hair), armL: mk(arm), armR: mk(arm), legL: mk(leg), legR: mk(leg),
+      faceFront: mk(makeFaceGeometry(), MAX_PEDS, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.62, metalness: 0.02 })),
     };
     const shGeo = new THREE.CircleGeometry(0.34, 10); shGeo.rotateX(-Math.PI / 2);
     const shadow = new THREE.InstancedMesh(shGeo, new THREE.MeshBasicMaterial({ color: 0x070815, transparent: true, opacity: 0.3, depthWrite: false }), MAX_PEDS);
@@ -97,6 +119,8 @@ export class PedSystem {
     if (style === 'cop') return { skin: rndPick(SKIN, r), hair: 0x1c2946, shirt: 0x23395f, pants: 0x18243d };
     if (style === 'thug') return { skin: rndPick(SKIN, r), hair: rndPick([0x18181d, 0x262229, 0x7c1f2f, 0x32386c], r), shirt: rndPick([0x1e2230, 0x2e2033, 0x262b3d, 0x402534], r), pants: rndPick([0x171920, 0x242130, 0x252a37], r) };
     if (style === 'mugger') return { skin: rndPick(SKIN, r), hair: 0x17171e, shirt: 0x25263a, pants: 0x191c27 };
+    if (style === 'guard') return { skin: rndPick(SKIN, r), hair: rndPick([0x1d1b21, 0x3a2b2b, 0x7b7b85], r), shirt: 0x1e2b44, pants: 0x151e30 };
+    if (style === 'teller') return { skin: rndPick(SKIN, r), hair: rndPick([0x2d2222, 0x725238, 0xc5a06a], r), shirt: 0x1d9293, pants: 0x26314d };
     const shirt = rndPick(SHIRTS, r), pants = rndPick(PANTS, r);
     return { skin: rndPick(SKIN, r), hair: rndPick(HAIR, r), shirt, pants };
   }
@@ -106,7 +130,7 @@ export class PedSystem {
     const set = (mesh, hex) => { mesh.setColorAt(p.idx, _col.setHex(hex)); };
     set(this.inst.torso, c.shirt); set(this.inst.head, c.skin); set(this.inst.hair, c.hair);
     set(this.inst.armL, c.shirt); set(this.inst.armR, c.shirt); set(this.inst.legL, c.pants); set(this.inst.legR, c.pants);
-    for (const k of Object.keys(this.inst)) this.inst[k].instanceColor.needsUpdate = true;
+    for (const k of Object.keys(this.inst)) { const mesh = this.inst[k]; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
   }
 
   _alloc() {
@@ -132,7 +156,7 @@ export class PedSystem {
     if (!p) return null;
     const r = this.rnd;
     p.active = true; p.age = 0; p.title = opts.title || '路人'; p.style = opts.style || 'civ'; p.role = opts.role || p.style;
-    p.colors = opts.colors || this._randomColors(p.style === 'cop' ? 'cop' : p.style === 'thug' ? 'thug' : p.style === 'mugger' ? 'mugger' : 'civ');
+    p.colors = opts.colors || this._randomColors(p.style);
     p.scale = opts.scale || (0.92 + r() * 0.13); p.build = 0.9 + r() * 0.25;
     p.x = opts.x; p.z = opts.z; p.heading = opts.heading ?? r() * Math.PI * 2; p.speed = 0; p.phase = r() * 6.28;
     p.edge = opts.edge || null; p.dir = opts.dir || 1; p.side = opts.side || 1; p.along = opts.along || 0; p.turn = null;
@@ -281,6 +305,8 @@ export class PedSystem {
 
   knockDown(p, fromX, fromZ, force = 1, byPlayer = true) {
     if (!p || !p.active || p.state === 'dead') return;
+    // Everyone who sees a body get hit panics and runs — they do not stand around.
+    this.panic(p.x, p.z, 30, 'player');
     p.hp -= Math.max(12, force * 9);
     p.knockAngle = Math.atan2(p.x - fromX, p.z - fromZ);
     p.downTilt = 0;
@@ -609,7 +635,8 @@ export class PedSystem {
       setPart(I.torso, 0, 1.06 + bob - (tilt ? 0.0 : 0), 0, lean, 0, 0, p.build, 1, 0.95);
       setPart(I.head, 0, 1.59 + bob, running ? 0.035 : 0.01, running ? -0.08 : 0, 0, 0, 1, 1, 0.95);
       const hairShow = p.style === 'cop' ? 0.86 : 1;
-      setPart(I.hair, 0, 1.625 + bob, running ? 0.02 : -0.005, -0.06, 0, 0, hairShow, hairShow * 0.88, hairShow * 0.98);
+      setPart(I.hair, 0, 1.637 + bob, running ? 0.02 : -0.005, -0.06, 0, 0, hairShow, hairShow * 0.88, hairShow * 0.98);
+      setPart(I.faceFront, 0, 1.59 + bob, running ? 0.035 : 0.01, running ? -0.08 : 0, 0, 0);
       // legs
       const legL = dead ? 0.1 : (walking ? swing : runSwing);
       const legR = dead ? -0.1 : (walking ? -swing : -runSwing);
