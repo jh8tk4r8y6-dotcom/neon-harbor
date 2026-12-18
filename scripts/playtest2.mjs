@@ -39,75 +39,14 @@ await page.waitForTimeout(1100);
 check(await ev(() => window.__NEON__.game.state === 'playing'), 'game enters playing state after start click');
 await quiet();
 await shot('s1-start');
-// --- Mission 1 ---
-await ev(() => { const g = window.__NEON__.game; g.player.x = -455; g.player.z = 221; g.player.vx = 0; g.player.vz = 0; g.camSnap = true; });
-await page.waitForTimeout(250);
-await page.keyboard.press('KeyF'); await page.waitForTimeout(400);
-check(await ev(() => !!window.__NEON__.game.vehicles.current), 'F enters parked car');
-check(await waitOffer(9000), 'Lola calls after ~4s');
-await shot('s2-offer');
-let a = await takeOffer();
-check(a && a.title === '初来乍到' && a.step === 1, 'T accepts mission 1 with enterCar step already complete');
-await shot('s3-mission1');
-await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; v.pos.set(-39.4, 0.03, -360); v.vel.set(0, 0, 0); v.speed = 0; g.camSnap = true; });
-await page.waitForTimeout(700);
-let s = await summary(); check(s.money === 850 && s.mi === 1 && s.ms === null, `mission 1 completes, money 850 (money=${s.money}, mi=${s.mi})`);
-await shot('s4-mission-passed');
-await quiet();
-// --- Mission 2 ---
-check(await waitOffer(10000), 'mission 2 offer arrives');
-a = await takeOffer(); check(a && a.title === '热货' && a.step === 0, 'mission 2 accepted');
-await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; v.pos.set(-532, 0.03, -220); v.vel.set(0, 0, 0); v.speed = 0; g.camSnap = true; });
-await page.waitForTimeout(650);
-s = await summary(); check(s.wanted >= 2 && s.ms === 1, `port pickup advances and raises 2-star wanted (step=${s.ms}, wanted=${s.wanted})`);
-check(await ev(() => window.__NEON__.game.vehicles.police.length > 0), 'police cars spawn for wanted level');
-await shot('s5-hot-cargo');
-await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; v.pos.set(0, 0.03, -56.5); v.vel.set(0, 0, 0); v.speed = 0; g.camSnap = true; });
-await page.waitForTimeout(700);
-s = await summary(); check(s.money === 1550 && s.mi === 2 && s.ms === null, `mission 2 completes, money 1550 (money=${s.money})`);
-await ev(() => { const g = window.__NEON__.game; g.setWanted(0); });
-await quiet();
-await shot('s6-villa');
-// --- Mission 3 ---
-check(await waitOffer(10000), 'mission 3 offer arrives');
-a = await takeOffer(); check(a && a.title === '霓虹清算', 'mission 3 accepted');
-await ev(() => { const g = window.__NEON__.game, v = g.vehicles.current; v.pos.set(578, 0.03, 356); v.vel.set(0, 0, 0); v.speed = 0; g.camSnap = true; });
-await page.waitForTimeout(700);
-s = await summary(); check(s.ms === 1, 'arriving at Afterglow starts combat step');
-const th = await ev(() => window.__NEON__.game.missions.active?.thugs.length || 0); check(th === 4, `four thugs spawned (n=${th})`);
-await page.keyboard.press('KeyF'); await page.waitForTimeout(450);
-check(await ev(() => window.__NEON__.game.player.onFoot), 'F exits car at club');
-await ev(() => { const g = window.__NEON__.game; g.player.invulnerable = 60; });
-await shot('s7-club-fight');
-// real shooting test on nearest thug
-const aim = await ev(() => {
-  const g = window.__NEON__.game, p = g.player; const thugs = g.missions.active.thugs.filter(p => p.active && p.state !== 'dead'); if (!thugs.length) return null;
-  const t = thugs[0]; const px = t.x, pz = t.z - 8.5; p.x = px; p.z = pz; p.vx = 0; p.vz = 0; p.heading = 0; g.camYaw = Math.atan2(-(t.x - px), -(t.z - pz)); g.camPitch = 0.04; g.camSnap = true; g.shootCooldown = 0; return { idx: t.idx, hp: t.hp, dist: 8.5 };
-});
-check(!!aim, 'aim setup at a thug');
-await page.waitForTimeout(250);
-const ammoBefore = (await summary()).ammo;
-await page.mouse.down(); await page.waitForTimeout(820); await page.mouse.up();
+// --- Main story now lives in playtest-story.mjs; this suite covers free-roam street systems ---
+await ev(() => { const g = window.__NEON__.game; g.missions.active = null; g.missions.offering = false; g.missions.storyDone = true; g.missions.offerDelay = 999; g.ui.phoneCall(false); });
 await page.waitForTimeout(150);
-const afterShoot = await ev((idx) => { const p = window.__NEON__.game.peds.peds[idx]; return { hp: p.hp, state: p.state }; }, aim.idx);
-s = await summary();
-check(s.ammo < ammoBefore && (afterShoot.hp < aim.hp || afterShoot.state === 'dead'), `holding LMB shoots and damages thug (ammo ${ammoBefore}->${s.ammo}, thug hp ${aim.hp}->${afterShoot.hp})`);
-// finish thugs
-await ev(() => { const g = window.__NEON__.game; for (const p of g.missions.active.thugs) if (p.active && p.state !== 'dead') g.peds.damagePed(p, 999, { byPlayer: true }); });
-await page.waitForTimeout(550);
-s = await summary(); check(s.ms === 2, 'combat step completes after all thugs down');
-await ev(() => { const g = window.__NEON__.game; g.player.x = 578; g.player.z = 345; g.player.vx = 0; g.player.vz = 0; g.camSnap = true; g.setWanted(0); });
-await page.waitForTimeout(550);
-s = await summary(); check(s.ms === 3, 'ledger collected, return step active');
-await ev(() => { const g = window.__NEON__.game; g.player.x = -460; g.player.z = 224; g.player.vx = 0; g.player.vz = 0; g.camSnap = true; });
-await page.waitForTimeout(650);
-s = await summary(); check(s.done && s.mi === 3 && s.money >= 3050, `story complete, money >= 3050 incl. bounties (money=${s.money}, done=${s.done})`);
-await quiet();
-await shot('s8-story-complete');
-// --- Street events ---
+
+// --- Street events (free roam) ---
 await ev(() => { const g = window.__NEON__.game; g.player.x = -458; g.player.z = 240; g.player.vx = 0; g.player.vz = 0; g.camSnap = true; });
 await page.waitForTimeout(200);
-let m0 = (await summary()).money;
+let s; let m0 = (await summary()).money;
 let pos = await ev(() => { const g = window.__NEON__.game; const e = g.events.spawn('duffel'); return e ? { x: e.x, z: e.z, amount: e.amount } : null; });
 check(!!pos, 'duffel event spawned');
 if (pos) { await ev((p) => { const g = window.__NEON__.game; g.player.x = p.x; g.player.z = p.z; }, pos); await page.waitForTimeout(450); s = await summary(); check(s.money === m0 + pos.amount, `duffel pickup pays $${pos.amount} (${m0}->${s.money})`); }

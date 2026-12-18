@@ -5,67 +5,66 @@ import * as THREE from 'three';
 // ---------------------------------------------------------------------------
 
 const T = {
-  motel: { x: -39.4, z: -360, r: 6.4, name: '落日岛 · 老码头' },
-  port: { x: -532, z: -220, r: 6.0, name: '港务区 · 7 号仓库' },
-  mansion: { x: 0, z: -56.5, r: 5.8, name: '海星岛 · 米拉马尔别墅' },
-  club: { x: 578, z: 356, r: 7.2, name: '海洋海滩 · AFTERGLOW' },
-  ledger: { x: 578, z: 345, r: 4.2, name: 'AFTERGLOW 门口 · 账本' },
-  safehouse: { x: -460, z: 224, r: 6.2, name: '小哈瓦那 · CASA RICO' },
+  bank: { x: -315, z: -17.8, r: 6.4, name: '市中心 · 港湾第一银行' },
 };
 
+// 《暴君》主线：三幕银行劫案。
+// 第一幕是本金，第二幕是利息，第三幕是整座城的清算。
+// 每一幕的「heist」步骤都由 BankHeist 完成后通过 onHeistComplete() 推进。
 export const STORY = [
   {
-    id: 'first_gear', title: '初来乍到', en: 'FIRST GEAR', caller: '洛拉', reward: 350,
+    id: 'principal', chapter: '第一章 · 本金', title: '本金', en: 'PRINCIPAL', caller: '洛拉', reward: 500, heistTier: 1,
     briefing: [
-      '洛拉：里科，欢迎回港。三年不见，你的品味还是这么……复古。',
-      '洛拉：先给自己弄辆车。别挑，停着的也好，把司机拽下来也好。',
-      '洛拉：然后来落日岛的老码头接我。别让我等太久，亲爱的表弟。',
+      '洛拉：里科，三年了。他们把你从账本上划掉，连一块墓碑都懒得给你立。',
+      '洛拉：港湾第一银行的金库里，锁着他们的第一批黑钱。去，把它搬出来。',
+      '洛拉：记住——你不是回来讨生活的。你是回来讨债的。',
     ],
     steps: [
-      { type: 'enterCar', label: '先弄辆车', detail: '靠近任何一辆车按 F 上车。对有人驾驶的车按 F，可以直接抢车。' },
-      { type: 'reach', target: T.motel, label: '开车去落日岛 · 老码头', detail: '沿桥一路向北。洛拉在落日岛西侧河岸等你。', onEnter: (g) => g.say('洛拉', '车不错，就是品味差了点。来落日岛老码头，别让我等太久。', 4.2) },
+      { type: 'reach', target: T.bank, label: '去市中心 · 港湾第一银行', detail: '金色菱形指向市中心。走进港湾第一银行——那扇门后面，是这座城市欠你的第一笔账。' },
+      { type: 'heist', label: '洗劫港湾第一银行的金库', detail: '按 E 开始：控制大堂 → 撬开金库 → 带着钱袋送回 CASA RICO。',
+        onEnter: (g) => g.say('洛拉', '大堂里三把枪，金库里是他们的全部本金。按 E——让暴君城听见你的名字。', 4.8) },
     ],
     onComplete: (g) => {
-      g.say('洛拉', '我就知道你还记得怎么开车。拿着，三百五，算见面礼。', 4.0);
-      g.say('洛拉', '晚点打给你。港口有只箱子，我得找个人帮我拿回来。', 4.0);
+      g.say('洛拉', '本金到手。从今晚起，暴君城的每一盏灯，都会为你的名字发抖。', 4.5);
+      g.say('洛拉', '可他们刚把利息也存进去了。想拿，就再回去一次——这一次，他们知道你会来。', 4.8);
+      g.ui.banner('主线推进 · 第一章完成', '本金到手', 'PRINCIPAL SECURED — 下一笔：利息', 'gold', 4200);
     },
   },
   {
-    id: 'hot_cargo', title: '热货', en: 'HOT CARGO', caller: '洛拉', reward: 700,
+    id: 'interest', chapter: '第二章 · 利息', title: '利息', en: 'INTEREST', caller: '洛拉', reward: 800, heistTier: 2,
     briefing: [
-      '洛拉：港务区 7 号仓库外有只没有名字的箱子，里面是我的退休金。',
-      '洛拉：去把它拿来，送到海星岛米拉马尔别墅。动作快点，警察也盯上它了。',
+      '洛拉：银行加了双岗，金库换了新锁。他们以为你会怕。',
+      '洛拉：利息翻了一倍。回去，把他们的底气也一起搬走。',
     ],
     steps: [
-      { type: 'reach', target: T.port, label: '去港务区 · 7 号仓库取货', detail: '箱子在港务区西南角的仓库空地。开车或步行都可以。' },
-      { type: 'reach', target: T.mansion, label: '把货送到海星岛 · 米拉马尔别墅', detail: '穿过桥，把车开进别墅大门。警察随时可能追来。',
-        onEnter: (g) => { g.say('洛拉', '有人拉响了警报！别停车，直接去海星岛米拉马尔别墅！', 4.3); g.addWanted(2, '货物失窃警报'); } },
+      { type: 'reach', target: T.bank, label: '回到市中心 · 港湾第一银行', detail: '还是那扇门。这一次，全城都知道你会来。' },
+      { type: 'heist', label: '再洗劫一次 · 连本带利拿走', detail: '重装保安增援、警备升级。控制大堂 → 撬开金库 → 把钱袋送回 CASA RICO。',
+        onEnter: (g) => g.say('洛拉', '重装保安在等你。别死在金库门前——你的账，还没收完。', 4.8) },
     ],
     onComplete: (g) => {
-      g.say('洛拉', '干净利落。七百块，拿去犒劳一下自己。', 3.8);
-      g.say('洛拉', '不过卡洛斯那个混蛋……他在 Afterglow 吞了我一大笔钱。', 4.4);
+      g.say('洛拉', '连本带利。听见了吗？整座城都在关门。', 4.3);
+      g.say('洛拉', '他们最后的钱、最后的枪、最后的底牌，都锁进了港湾第一银行。', 4.5);
+      g.say('洛拉', '去吧，里科。让这场雨，洗干净你的王座。', 4.5);
+      g.ui.banner('主线推进 · 第二章完成', '利息到手', 'INTEREST PAID — 下一笔：最终清算', 'gold', 4200);
     },
   },
   {
-    id: 'last_call', title: '霓虹清算', en: 'LAST CALL', caller: '洛拉', reward: 1500,
+    id: 'reckoning', chapter: '终章 · 清算', title: '清算', en: 'THE RECKONING', caller: '洛拉', reward: 1500, heistTier: 3,
     briefing: [
-      '洛拉：Afterglow 的老板卡洛斯吞了我的钱，还想装作不认识我。',
-      '洛拉：带上你的枪，去海洋海滩的 Afterglow。让他知道，暴君城的账，不能赖。',
+      '洛拉：最后一笔。整座城的黑金、养老金、买命钱，全在港湾第一银行的金库里。',
+      '洛拉：踏进那扇门，全城的警笛都会为你响起。',
+      '洛拉：去拿回你的名字，里科。让暴君城知道——它的王，回来了。',
     ],
     steps: [
-      { type: 'reach', target: T.club, label: '去海洋海滩的 AFTERGLOW 夜店', detail: '夜店在 535 号大道与 320 号街的街角。卡洛斯的看门狗都在正门口。',
-        onEnter: (g) => g.say('洛拉', '到了。门口那几条看门狗就是卡洛斯的胆子——先拔掉他们。', 4.1) },
-      { type: 'combat', label: '击倒 AFTERGLOW 的打手', detail: '四名打手守在正门广场。左键开火，注意利用车辆和距离。',
-        onEnter: (g, m) => m._startClubFight() },
-      { type: 'reach', target: T.ledger, label: '拿走卡洛斯的账本', detail: '账本掉在了夜店正门左侧的地上。',
-        onEnter: (g) => g.say('洛拉', '干得漂亮。把账本捡起来——我要让卡洛斯连本带利吐出来。', 4.0) },
-      { type: 'reach', target: T.safehouse, label: '把账本带回 CASA RICO', detail: '回小哈瓦那的 CASA RICO。洛拉在家等你。',
-        onEnter: (g) => g.say('洛拉', '带着账本回 Casa Rico。今晚之后，整个暴君城都会知道你的名字。', 4.4) },
+      { type: 'reach', target: T.bank, label: '重返市中心 · 港湾第一银行', detail: '去港湾第一银行。今晚，那里没有退路。' },
+      { type: 'heist', label: '洗劫最后的金库 · 让全城听见你的名字', detail: '重装保安、全城通缉——拿下最后一道金库门，带着钱袋回 CASA RICO。',
+        onEnter: (g) => g.say('洛拉', '把最后一道金库门打开。让暴君城听听，谁才是这里的主人。', 5.0) },
     ],
     onComplete: (g) => {
-      g.say('洛拉', '一千五，一分不少。从现在起，暴君城的灯火有你一半。', 4.3);
-      g.say('洛拉', '主线到此为止——剩下的，是你和这座城市的事了。', 4.3);
-      g.ui.banner('主线完成', '暴君城 · 自由漫游已解锁', 'gold');
+      g.say('洛拉', '听见了吗？全城的警笛，都在为你鸣钟。', 4.6);
+      g.say('洛拉', '从今晚起，暴君城的每一本账上，只有两个字——暴君。', 5.0);
+      g.say('里科', '把王座擦干净。我回来了。', 5.2);
+      g.ui.banner('终章 · 暴君登基', '这座城市归你了', 'ALL HAIL THE TYRANT · 自由漫游已解锁', 'gold', 5200);
     },
   },
 ];
@@ -133,9 +132,10 @@ export class MissionSystem {
     this.offering = false; g.ui.phoneCall(false);
     const def = STORY[this.index];
     this.active = { def, step: 0, thugs: [], startedAt: performance.now() / 1000, damageTaken: 0 };
+    if (g.heist?.onStoryAccepted) g.heist.onStoryAccepted(def);
     g.audio.ui();
     for (const ln of def.briefing) { const i = ln.indexOf('：'); g.say(i >= 0 ? ln.slice(0, i) : def.caller, i >= 0 ? ln.slice(i + 1) : ln, 4.2); }
-    g.ui.toast(`新任务 · ${def.title}`, 'mission');
+    g.ui.banner(def.chapter || '主线任务', def.title, `${def.en} · 赏金 $${def.reward.toLocaleString('en-US')}`, 'gold', 3200);
     this._enterStep();
     return true;
   }
@@ -181,6 +181,15 @@ export class MissionSystem {
     g.ui.toast(`任务失败 · ${reason} —— 稍后按 T 重新接听洛拉的电话`, 'bad');
     g.ui.missionCompleteHide?.();
     g.saveGame();
+  }
+
+  // BankHeist 在完成一次完整劫案（钱袋送达 CASA RICO）后调用。
+  // 只有当前主线步骤是 heist 时，才推进剧情。
+  onHeistComplete() {
+    if (!this.active) return false;
+    const step = this.active.def.steps[this.active.step];
+    if (step && step.type === 'heist') { this._advance(); return true; }
+    return false;
   }
 
   onPlayerRespawn() {

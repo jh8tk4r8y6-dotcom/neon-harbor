@@ -42,6 +42,7 @@ export class AudioEngine {
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
       this._initEngine();
       this._initSiren();
+      this._initAmbience();
       this.started = true;
       this.nextTime = this.ctx.currentTime + 0.1;
       this.timer = setInterval(() => this._schedule(), 70);
@@ -89,6 +90,22 @@ export class AudioEngine {
     const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = 650;
     o.connect(f); f.connect(this.sirenGain); this.sirenGain.connect(this.sfxGain);
     o.start(); this.sirenOsc = o;
+  }
+  // 雨声、远处的低频轰鸣和压城的低音 —— 整座城市的底噪。
+  _initAmbience() {
+    const c = this.ctx;
+    const rain = c.createBufferSource(); rain.buffer = this.noiseBuf; rain.loop = true;
+    const rf = c.createBiquadFilter(); rf.type = 'bandpass'; rf.frequency.value = 1150; rf.Q.value = 0.35;
+    const rg = c.createGain(); rg.gain.value = 0.045;
+    rain.connect(rf); rf.connect(rg); rg.connect(this.master); rain.start();
+    const low = c.createBufferSource(); low.buffer = this.noiseBuf; low.loop = true; low.playbackRate.value = 0.42;
+    const lf = c.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 230;
+    const lg = c.createGain(); lg.gain.value = 0.085;
+    low.connect(lf); lf.connect(lg); lg.connect(this.master); low.start();
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 38;
+    const og = c.createGain(); og.gain.value = 0.02;
+    o.connect(og); og.connect(this.master); o.start();
+    this.rainGain = rg; this.droneGain = og; this.ambienceOsc = o;
   }
   setSiren(level) {
     if (!this.started) return;

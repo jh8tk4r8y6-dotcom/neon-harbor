@@ -534,6 +534,7 @@ export class City {
 
   _buildAll() {
     this._buildSky();
+    this._buildRain();
     this._buildWater();
     this._buildGround();
     this._buildRoads();
@@ -590,26 +591,27 @@ export class City {
         void main(){
           vec3 d=normalize(vDir);
           float h=clamp(d.y,0.,1.);
-          vec3 zen=vec3(.035,.035,.145), mid=vec3(.24,.105,.34), hor=vec3(1.03,.39,.29);
-          vec3 col=mix(hor,mid,smoothstep(0.,.26,h));
-          col=mix(col,zen,smoothstep(.18,.82,h));
+          // 低压 · 铁灰与凝血色的天幕：太阳被厚云压成一块暗红的烙印
+          vec3 zen=vec3(.012,.016,.040), mid=vec3(.085,.060,.110), hor=vec3(.40,.12,.09);
+          vec3 col=mix(hor,mid,smoothstep(0.,.24,h));
+          col=mix(col,zen,smoothstep(.16,.72,h));
           float sd=max(dot(d,normalize(uSunDir)),0.);
-          col+=vec3(1.0,.34,.18)*pow(sd,9.)*.38;
-          col+=vec3(1.0,.0,.34)*pow(sd,32.)*.24;
-          col+=vec3(1.0,.83,.53)*smoothstep(.9990,.99945,sd)*1.65;
-          col+=vec3(1.0,.42,.30)*smoothstep(.997,.9992,sd)*.52;
-          // stretched clouds near horizon
-          vec2 uv=d.xz/(d.y+.35)*1.8;
-          float n=fbm(uv*1.15+vec2(uTime*.008,0.));
-          float band=smoothstep(.005,.12,h)*smoothstep(.62,.17,h);
-          float cloud=smoothstep(.5,.74,n)*band;
-          vec3 cc=mix(vec3(.98,.36,.52),vec3(1.0,.69,.5),pow(sd,3.));
-          col=mix(col,cc,cloud*.62);
-          // thin high streaks
-          float n2=fbm(uv*vec2(.6,2.6)+vec2(-uTime*.004,4.));
-          col=mix(col,vec3(.84,.46,.68),smoothstep(.56,.8,n2)*smoothstep(.18,.3,h)*smoothstep(.65,.3,h)*.34);
-          // sea haze
-          col=mix(col,vec3(.96,.51,.47),pow(1.-h,12.)*.45);
+          col+=vec3(1.0,.25,.12)*pow(sd,10.)*.15;
+          col+=vec3(.9,0.,.18)*pow(sd,30.)*.08;
+          col+=vec3(1.0,.36,.18)*smoothstep(.9990,.99945,sd)*.88;
+          col+=vec3(.85,.22,.14)*smoothstep(.997,.9992,sd)*.30;
+          // 盖住天空的翻滚厚云
+          vec2 uv=d.xz/(d.y+.30)*1.85;
+          float n=fbm(uv*1.2+vec2(uTime*.009,1.3));
+          float band=smoothstep(.005,.15,h)*smoothstep(.86,.20,h);
+          float cloud=smoothstep(.30,.67,n)*band;
+          vec3 cc=mix(vec3(.050,.042,.062),vec3(.34,.115,.095),pow(sd,2.5));
+          col=mix(col,cc,cloud*.86);
+          // 低垂的雨云拉丝
+          float n2=fbm(uv*vec2(.62,2.7)+vec2(-uTime*.004,4.));
+          col=mix(col,vec3(.22,.10,.11),smoothstep(.44,.78,n2)*smoothstep(.16,.32,h)*smoothstep(.72,.30,h)*.52);
+          // 铁锈色的海雾压在地平线上
+          col=mix(col,vec3(.34,.135,.115),pow(1.-h,10.)*.55);
           gl_FragColor=vec4(col,1.);
         }
       `,
@@ -619,16 +621,16 @@ export class City {
     this.sky.frustumCulled = false; this.sky.renderOrder = -20;
     this.scene.add(this.sky);
 
-    this.hemi = new THREE.HemisphereLight(0x9a8ee8, 0xf0947c, 1.35);
+    this.hemi = new THREE.HemisphereLight(0x69758f, 0x3d2c2c, 0.95);
     this.scene.add(this.hemi);
-    this.ambient = new THREE.AmbientLight(0x5a4f8a, 0.72);
+    this.ambient = new THREE.AmbientLight(0x30344b, 0.62);
     this.scene.add(this.ambient);
-    const dl = new THREE.DirectionalLight(0xffb98b, 3.25);
+    const dl = new THREE.DirectionalLight(0xd38a68, 2.15);
     dl.position.copy(sunDir).multiplyScalar(500); dl.target.position.set(0, 0, 0);
     this.scene.add(dl); this.scene.add(dl.target); this.sunLight = dl;
-    const fill = new THREE.DirectionalLight(0x72dcd8, 0.32);
+    const fill = new THREE.DirectionalLight(0x4c6078, 0.26);
     fill.position.set(280, 150, -320); this.scene.add(fill);
-    this.scene.fog = new THREE.FogExp2(0xd98899, 0.00095);
+    this.scene.fog = new THREE.FogExp2(0x35222c, 0.00122);
   }
 
   _buildWater() {
@@ -648,18 +650,18 @@ export class City {
           vec2 p=vWorld.xz*.09;
           float t=uTime;
           float w=sin(p.x*1.6+t*.7)+sin(p.y*2.2-t*.54)+sin((p.x+p.y)*1.1+t*.31)*.8+sin((p.x-p.y)*2.7+t*.83)*.35;
-          vec3 deep=vec3(.018,.095,.185), teal=vec3(.035,.31,.37), rose=vec3(.74,.32,.42);
+          vec3 deep=vec3(.010,.030,.048), teal=vec3(.025,.105,.13), rose=vec3(.245,.085,.10);
           vec3 col=mix(deep,teal,.44+.17*w);
           float rip=smoothstep(.75,1.55,w);
-          col=mix(col,vec3(.48,.78,.81),rip*.25);
+          col=mix(col,vec3(.20,.34,.39),rip*.22);
           // warm sky glints, denser toward the horizon/sun
           float sp=smoothstep(.86,.99,noise(p*vec2(7.5,23.)+vec2(t*.22,-t*.14)))*smoothstep(.2,1.4,w);
-          col+=vec3(1.0,.54,.36)*sp*.38;
+          col+=vec3(.70,.29,.18)*sp*.24;
           vec3 v=normalize(cameraPosition-vWorld);
           float fres=pow(1.-clamp(v.y,0.,1.),3.2);
-          col=mix(col,mix(rose,vec3(.98,.58,.43),.35),fres*.72);
+          col=mix(col,mix(rose,vec3(.43,.22,.16),.35),fres*.72);
           float dist=length(cameraPosition.xz-vWorld.xz);
-          col=mix(col,vec3(.82,.43,.49),smoothstep(450.,1750.,dist)*.66);
+          col=mix(col,vec3(.26,.105,.09),smoothstep(450.,1750.,dist)*.66);
           gl_FragColor=vec4(col,1.0);
         }
       `,
@@ -688,6 +690,46 @@ export class City {
     const foam = new THREE.Mesh(new THREE.PlaneGeometry(1200, 8, 1, 1), foamMat);
     foam.rotation.x = -Math.PI / 2; foam.position.set(0, -0.51, 706); this.scene.add(foam);
     this._foam = foam;
+  }
+
+  // Low, cold rain streaks around the camera. Kept as one LineSegments draw call
+  // so the weather costs almost nothing; drops wrap around the camera as it moves.
+  _buildRain() {
+    const N = 520;
+    const pos = new Float32Array(N * 6);
+    this.rainDrops = [];
+    for (let i = 0; i < N; i++) {
+      this.rainDrops.push({
+        ox: (Math.random() - 0.5) * 74, oz: (Math.random() - 0.5) * 74,
+        y: Math.random() * 30 - 2, sp: 20 + Math.random() * 16, len: 0.28 + Math.random() * 0.6,
+      });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.LineBasicMaterial({ color: 0xaab6d0, transparent: true, opacity: 0.24, depthWrite: false, fog: false });
+    const rain = new THREE.LineSegments(geo, mat);
+    rain.frustumCulled = false; rain.renderOrder = 6;
+    this.scene.add(rain);
+    this.rain = rain; this.rainPos = pos; this._rainLast = null;
+  }
+
+  _updateRain(dt, camera) {
+    if (!this.rain || !camera) return;
+    const px = camera.position.x, pz = camera.position.z;
+    const b = this.landmarks?.bank?.lobby;
+    const indoors = !!b && px > b.minX - 1.5 && px < b.maxX + 1.5 && pz > b.minZ - 1.5 && pz < b.maxZ + 1.5 && camera.position.y < 12;
+    this.rain.visible = !indoors;
+    if (indoors) return;
+    const pos = this.rainPos, drops = this.rainDrops;
+    for (let i = 0; i < drops.length; i++) {
+      const d = drops[i];
+      d.y -= d.sp * dt; d.ox += 2.2 * dt; d.oz += 0.8 * dt;
+      if (d.y < -0.4) { d.y = 16 + Math.random() * 18; d.ox = (Math.random() - 0.5) * 74; d.oz = (Math.random() - 0.5) * 74; }
+      const k = i * 6, x = px + d.ox, z = pz + d.oz;
+      pos[k] = x; pos[k + 1] = d.y; pos[k + 2] = z;
+      pos[k + 3] = x + 0.14 + d.len * 0.12; pos[k + 4] = d.y + d.len; pos[k + 5] = z + 0.05;
+    }
+    this.rain.geometry.attributes.position.needsUpdate = true;
   }
 
   _buildGround() {
@@ -2015,7 +2057,9 @@ export class City {
     this.skyMat.uniforms.uTime.value = elapsed;
     this.waterMat.uniforms.uTime.value = elapsed;
     this.foamMat.uniforms.uTime.value = elapsed;
-    if (camera) { this.sky.position.copy(camera.position); }
+    const dt = this._rainLast == null ? 0 : Math.min(0.05, Math.max(0, elapsed - this._rainLast));
+    this._rainLast = elapsed;
+    if (camera) { this.sky.position.copy(camera.position); this._updateRain(dt, camera); }
     for (const fn of this.anim) fn(elapsed);
     // gentle neon flicker
     for (let i = 0; i < this.signMats.length; i++) {

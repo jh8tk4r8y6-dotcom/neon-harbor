@@ -1,11 +1,11 @@
-# 暴君 TYRANT · 1986 — v2.1「抢银行 · 第一人称」E2E 测试与发布报告
+# 暴君 TYRANT · 1986 — v3.0「暴雨压城 · 三幕银行劫案」E2E 测试与发布报告
 
-- 版本：**v2.1 TYRANT**（界面 BUILD 2.0；v2.0 全部功能 + 全新《暴君》品牌与标题排版）
+- 版本：**v3.0 TYRANT**（界面 BUILD 3.0；v2.x 全部功能 + 暴雨压抑氛围、宏大主角叙事、三幕银行劫案主线）
 - 测试日期：2026-12-18（Asia/Shanghai）
 - 线上地址：<https://jh8tk4r8y6-dotcom.github.io/neon-harbor/>
 - 代码仓库：<https://github.com/jh8tk4r8y6-dotcom/neon-harbor>
-- 线上 `gh-pages` 提交：`763d25e2a90da62c030a06ca51854dd06f946b6d`（HTML/favicon 由 Pages 提供，JS/CSS/字体由 jsDelivr 同分支提供）
-- 构建资源：`assets/index-BOMwxqGT.js`、`assets/index-Box6GmsQ.css`、`assets/MiSans-Regular.subset-Ch9vCjWp.woff2`、`assets/BebasNeue-Regular-9mHNbWWO.woff2`
+- 线上 `gh-pages` 提交：`e51381b546212159b43084a07a8109f54937fb8b`（HTML/favicon 由 Pages 提供，JS/CSS/字体由 jsDelivr 同分支提供）
+- 构建资源：`assets/index-LKGT_Q9_.js`、`assets/index-BOHa8Gu6.css`、`assets/MiSans-Regular.subset-BlHFFp5m.woff2`、`assets/BebasNeue-Regular-9mHNbWWO.woff2`
 
 ## 1. 测试环境与方法
 
@@ -127,5 +127,13 @@ $env:NEON_SELFHOSTED='1'; & $node node_modules\vite\bin\vite.js build --outDir '
 用户这次提出的 6 项问题均已在 v2.0 实现并在本机与线上验证：撞人顿帧（根因合并+实测改善）、地图细节、可抢银行、第一人称抢劫、立体五官路人、目击逃跑，以及一键 `V` 视角切换。原有 47 项 v1 回归（37+10）与新增 33 项 v2 回归（7+19+7）全部通过，线上 26 项（19+7）与基础加载/驾驶验证通过，无 console error 或失败网络请求。
 
 **v2.1 更名复验（2026-12-18）：** 游戏更名为《暴君 TYRANT · 1986》：TYRANT 标题锁排、开始/暂停/结算/对白/HUD 文案、页面标题与社交描述全部换新；城市场景称谓统一为“暴君城”。本机五套回归重跑通过（37 + 10 + 7 + 19 + 7 = 80 项），线上 `verify-online` 通过（检测到新标题 `暴君 TYRANT · 1986 — 开放世界犯罪模拟`、新哈希资源、0 console error、0 失败请求），线上抢银行 19/19 与目击者 7/7 复跑通过。改名不触及玩法逻辑。
+
+**v3.0 验收（暴雨 · 宏大叙事 · 三幕银行主线，2026-12-18）：**
+
+- **压抑氛围：** 天空 shader 改为铁灰厚云 + 铁锈色地平线的永夜暴雨天；曝光 1.08→0.96，雾 `0.00095→0.00122`，日光 3.25→2.15、半球光 1.35→0.95、环境光 0.72→0.62。新增 520 条冷雨丝（单个 `LineSegments`）、室内自动停雨、Web Audio 循环雨声 / 低频城市底噪 / 38Hz drone；UI 变量换成骨白、血玫、旧金、冷钢灰，主按钮和暗角同步压暗。标题标语改为 “THE CITY OWES YOU EVERYTHING”，开场旁白重写为“账本上划掉的名字 / 连本带利还清”。
+- **三幕银行劫案：** 主线重写为 `本金 → 利息 → 清算`，每幕两步（到港湾第一银行 → 完成一次全套劫案），由 `BankHeist._complete → MissionSystem.onHeistComplete()` 推进。三档难度：守卫 3 / 5 / 6 名（血量 72 / 92 / 112）、开局通缉 2 / 2 / 3 星、金库 $4,500 / $7,000 / $12,000、撤离奖金 $1,000 / $1,500 / $3,000、章末赏金 $500 / $800 / $1,500。接下一幕时 `onStoryAccepted()` 让银行立刻重新开门。终章“暴君登基”并解锁自由漫游。旧存档 `missionIndex` 继续兼容。
+- **本机 v3 实机：** `playtest-story.mjs` **50 / 50**；`playtest-atmosphere.mjs` **12 / 12**；`playtest2.mjs`（自由漫游）**18 / 18**；`playtest3.mjs` **10 / 10**；`playtest-fp.mjs` **7 / 7**；`playtest-heist.mjs` **19 / 19**；`playtest-witness.mjs` **7 / 7** → **123 / 123 通过，无 runtime error**。
+- **线上 v3 实机：** `verify-online` 通过（新资源 `index-LKGT_Q9_.js`、`title=暴君 TYRANT · 1986 — 开放世界犯罪模拟`、0 console error、0 失败请求、`MISSION { active: '本金', step: 0 }`）；线上 `playtest-story` **50 / 50**、`playtest-atmosphere` **12 / 12**、`playtest-heist` **19 / 19** 全部通过。
+- **v3 日志：** `deliverables/tyrant-game/test-logs/` 下的 `story-v3.log`、`atmosphere-v3.log`、`online-story-v3.log`、`online-atmosphere-v3.log`、`online-verify-v3.log`，以及截图 `screenshots/preview-title.png` 等。
 
 **状态：通过（PASS）— 可交付。**

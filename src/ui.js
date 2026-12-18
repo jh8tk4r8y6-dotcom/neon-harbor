@@ -101,7 +101,7 @@ export class UIController {
     this._showResult({
       kicker: 'MISSION PASSED', heading: '任务完成', title: info.title, reward: info.reward, time: info.time,
       progress: `${info.index} / ${info.total}`,
-      next: info.index < info.total ? '洛拉稍后会再打来 · 自由探索或留意街头事件' : '主线已完结 · 暴君城现在任你驰骋', duration: 7000,
+      next: info.index < info.total ? '洛拉稍后会再打来 · 三幕劫案尚未结束' : '主线已完结 · 暴君城归你了', duration: 7000,
     });
   }
   heistComplete(info) {
