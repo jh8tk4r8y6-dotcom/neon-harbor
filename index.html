@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#120d28" />
-    <meta name="description" content="霓虹港：热浪 1986 — 一款可在浏览器直接游玩的 3D 开放世界犯罪模拟游戏。抢车、飙车、街头事件与短篇主线，尽在落日余晖下的霓虹港。" />
+    <meta name="description" content="暴君 TYRANT · 1986 — 一款可在浏览器直接游玩的 3D 开放世界犯罪模拟游戏。抢车、飙车、抢银行与短篇主线，尽在落日余晖下的暴君城。" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
-    <title>霓虹港：热浪 1986 — 开放世界犯罪模拟</title>
-    <script type="module" crossorigin src="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-Dg89oo_U.js"></script>
-    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-CW6F6cyQ.css">
+    <title>暴君 TYRANT · 1986 — 开放世界犯罪模拟</title>
+    <script type="module" crossorigin src="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-BOMwxqGT.js"></script>
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/assets/index-Box6GmsQ.css">
   </head>
   <body>
     <div id="app">
@@ -20,7 +20,7 @@
       <!-- ===================== IN-GAME HUD ===================== -->
       <div id="hud" class="hidden" aria-live="off">
         <div id="hud-topleft">
-          <div class="mini-brand">NEON HARBOR <span>// HEATWAVE 1986</span></div>
+          <div class="mini-brand">TYRANT <span>// 1986</span></div>
           <div id="district">
             <span id="district-en">LITTLE HAVANA</span>
             <strong id="district-name">小哈瓦那</strong>
@@ -133,10 +133,10 @@
           </div>
           <div class="logo-lockup">
             <span class="logo-eyebrow">A SUNSET-SOAKED CRIME SAGA</span>
-            <h1 class="logo-main"><span class="logo-neon">NEON</span><span class="logo-harbor">HARBOR</span></h1>
-            <div class="logo-cn"><strong>霓虹港</strong><i></i><span>热浪 <b>1986</b></span></div>
+            <h1 class="logo-main"><span class="logo-solid">TYR</span><span class="logo-outline">ANT</span></h1>
+            <div class="logo-cn"><strong>暴君</strong><i></i><span><b>1986</b></span></div>
           </div>
-          <p class="start-lede">落日把海湾染成铜色，霓虹灯刚刚亮起。<br />偷一辆车，接一通电话，或者走进港湾第一银行——让整座霓虹港记住你的名字。</p>
+          <p class="start-lede">落日把海湾染成铜色，霓虹灯刚刚亮起。<br />偷一辆车，接一通电话，或者走进港湾第一银行——让整座暴君城记住你的名字。</p>
           <div class="feature-pills">
             <span><b>1.4 km²</b> 海湾群岛</span>
             <span><b>8</b> 个风格城区</span>
@@ -147,7 +147,7 @@
           <div class="start-actions">
             <button id="start-btn" class="btn btn-primary" disabled>
               <span class="btn-small">NEW GAME</span>
-              <span class="btn-main" id="start-btn-label">正在点亮霓虹港…</span>
+              <span class="btn-main" id="start-btn-label">正在唤醒暴君城…</span>
               <span class="btn-arrow">→</span>
             </button>
             <button id="continue-btn" class="btn btn-ghost hidden">
@@ -171,10 +171,10 @@
           </div>
           <div class="start-foot">
             <span>灵感来自 3D 时代开放世界犯罪游戏 · 所有模型、贴图、音乐与剧本均为原创程序化生成</span>
-            <span id="build-stamp">BUILD 2.0 · HEIST HEATWAVE</span>
+            <span id="build-stamp">BUILD 2.0 · HEIST</span>
           </div>
         </div>
-        <div class="start-scroll-hint"><i></i> 点击「进入霓虹港」后鼠标将被锁定，按 ESC 暂停</div>
+        <div class="start-scroll-hint"><i></i> 点击「进入暴君城」后鼠标将被锁定，按 ESC 暂停</div>
       </section>
 
       <!-- ===================== PAUSE ===================== -->
@@ -182,7 +182,7 @@
         <div class="pause-card">
           <span class="pause-kicker">TAKE A BREATHER</span>
           <h2>已暂停 <small>PAUSED</small></h2>
-          <p class="pause-sub" id="pause-sub">霓虹港的时钟暂时停了。喝口水，再回来。</p>
+          <p class="pause-sub" id="pause-sub">暴君城的时钟暂时停了。喝口水，再回来。</p>
           <div class="pause-buttons">
             <button id="resume-btn" class="btn btn-primary"><span class="btn-small">RESUME</span><span class="btn-main">继续游戏</span><span class="btn-arrow">→</span></button>
             <button id="pause-mute-btn" class="btn btn-ghost"><span class="btn-small">AUDIO</span><span class="btn-main" id="pause-mute-label">声音：开</span></button>
@@ -208,8 +208,8 @@
 
       <div id="drag-hint" class="hidden">按住鼠标拖动以环视 · 点击画面锁定鼠标</div>
       <div id="rotate-note">
-        <strong>NEON HARBOR</strong>
-        <p>请横屏并连接键盘鼠标，在电脑上体验霓虹港。</p>
+        <strong>TYRANT</strong>
+        <p>请横屏并连接键盘鼠标，在电脑上体验《暴君》。</p>
       </div>
     </div>
   </body>
