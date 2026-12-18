@@ -106,11 +106,16 @@ pnpm preview    # 预览生产构建
 
 项目是纯静态站点，`dist/` 可以直接丢到任何静态托管（GitHub Pages、Cloudflare Pages、Netlify 等）。
 
-**关于在线版的混合 CDN：** 当前线上版的 11 KB HTML 由 GitHub Pages 提供，而约 670 KB 的 JS、30 KB 的 CSS 与 107 KB 的字体由 jsDelivr 的 GitHub CDN 提供（同一个 `gh-pages` 分支，带 CORS 与一年不可变缓存）。这样做的原因是部署环境到 GitHub Pages 源站的单连接速度不稳定，把重资源放到 jsDelivr 后冷启动明显更快、更稳定。`vite.config.js` 里的 `base` 指向 `https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/`。如果你要离线或自托管，把 `base` 改成 `'./'` 再 `pnpm build` 即可得到完全自包含的版本（线上版最初也是用相对路径构建并通过全部本地回归测试的）。
+**关于在线版的混合 CDN：** 当前线上版的 11 KB HTML 由 GitHub Pages 提供，而约 670 KB 的 JS、30 KB 的 CSS 与 107 KB 的字体由 jsDelivr 的 GitHub CDN 提供（同一个 `gh-pages` 分支，带 CORS 与一年不可变缓存）。这样做的原因是部署环境到 GitHub Pages 源站的单连接速度不稳定，把重资源放到 jsDelivr 后冷启动明显更快、更稳定。`vite.config.js` 里的 `base` 指向 `https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/`。如果你要离线或自托管，用 `NEON_SELFHOSTED=1` 构建即可得到完全自包含、相对路径的 `dist/`（交付压缩包里的 `neon-harbor-selfhost.zip` 就是这种版本）：
+
+```powershell
+$env:NEON_SELFHOSTED="1"; pnpm build          # PowerShell
+NEON_SELFHOSTED=1 pnpm build                  # bash / zsh
+```
 
 ### 自动回归脚本
 
-仓库带了多套基于 Playwright + 本机 Chrome 的实机测试（脚本里默认使用 `C:/Program Files/Google/Chrome/Application/chrome.exe`，其他系统请改 `executablePath`）。运行前先把 `base` 设为 `'./'` 构建，并 `pnpm preview --port 4173`。
+仓库带了多套基于 Playwright + 本机 Chrome 的实机测试（脚本里默认使用 `C:/Program Files/Google/Chrome/Application/chrome.exe`，其他系统请改 `executablePath`）。运行前用 `NEON_SELFHOSTED=1` 构建，并 `pnpm preview --port 4173`。
 
 ```bash
 node scripts/playtest2.mjs   # 主线 ×3、真实按键进车/接电话/射击、四种街头事件、抢车、WASTED、暂停恢复
