@@ -170,7 +170,7 @@ pnpm preview    # 预览生产构建
 
 项目是纯静态站点，`dist/` 可以直接丢到任何静态托管（GitHub Pages、Cloudflare Pages、Netlify 等）。
 
-**关于在线版的混合 CDN：** 当前线上版的 11 KB HTML 由 GitHub Pages 提供，而约 670 KB 的 JS、30 KB 的 CSS 与 107 KB 的字体由 jsDelivr 的 GitHub CDN 提供（同一个 `gh-pages` 分支，带 CORS 与一年不可变缓存）。这样做的原因是部署环境到 GitHub Pages 源站的单连接速度不稳定，把重资源放到 jsDelivr 后冷启动明显更快、更稳定。`vite.config.js` 里的 `base` 指向 `https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/`。如果你要离线或自托管，用 `NEON_SELFHOSTED=1` 构建即可得到完全自包含、相对路径的 `dist/`（交付压缩包里的 `neon-harbor-selfhost.zip` 就是这种版本）：
+**关于在线版的混合 CDN：** 当前线上版的 11 KB HTML 由 GitHub Pages 提供，而约 670 KB 的 JS、30 KB 的 CSS 与 107 KB 的字体由 jsDelivr 的 GitHub CDN 提供（同一个 `gh-pages` 分支，带 CORS 与一年不可变缓存）。这样做的原因是部署环境到 GitHub Pages 源站的单连接速度不稳定，把重资源放到 jsDelivr 后冷启动明显更快、更稳定。`vite.config.js` 里的 `base` 指向 `https://cdn.jsdelivr.net/gh/jh8tk4r8y6-dotcom/neon-harbor@gh-pages/`。如果你要离线或自托管，用 `NEON_SELFHOSTED=1` 构建即可得到完全自包含、相对路径的 `dist/`（交付压缩包里的 `tyrant-selfhost.zip` 就是这种版本）：
 
 ```powershell
 $env:NEON_SELFHOSTED="1"; pnpm build          # PowerShell

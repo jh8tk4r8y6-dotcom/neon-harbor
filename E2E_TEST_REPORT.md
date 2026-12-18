@@ -1,11 +1,11 @@
-# 暴君 TYRANT · 1986 — v2.0「抢银行 · 第一人称」E2E 测试与发布报告
+# 暴君 TYRANT · 1986 — v2.1「抢银行 · 第一人称」E2E 测试与发布报告
 
-- 版本：**v2.0 TYRANT · 抢银行与第一人称**（界面 BUILD 2.0）
+- 版本：**v2.1 TYRANT**（界面 BUILD 2.0；v2.0 全部功能 + 全新《暴君》品牌与标题排版）
 - 测试日期：2026-12-18（Asia/Shanghai）
 - 线上地址：<https://jh8tk4r8y6-dotcom.github.io/neon-harbor/>
 - 代码仓库：<https://github.com/jh8tk4r8y6-dotcom/neon-harbor>
-- 线上 `gh-pages` 提交：`4591cb2d3749c927941de00bbdb8cec0127f44c1`（HTML/favicon 由 Pages 提供，JS/CSS/字体由 jsDelivr 同分支提供）
-- 构建资源：`assets/index-Dg89oo_U.js`、`assets/index-CW6F6cyQ.css`、`assets/MiSans-Regular.subset-rDWmFI2V.woff2`、`assets/BebasNeue-Regular-9mHNbWWO.woff2`
+- 线上 `gh-pages` 提交：`763d25e2a90da62c030a06ca51854dd06f946b6d`（HTML/favicon 由 Pages 提供，JS/CSS/字体由 jsDelivr 同分支提供）
+- 构建资源：`assets/index-BOMwxqGT.js`、`assets/index-Box6GmsQ.css`、`assets/MiSans-Regular.subset-Ch9vCjWp.woff2`、`assets/BebasNeue-Regular-9mHNbWWO.woff2`
 
 ## 1. 测试环境与方法
 
@@ -92,10 +92,10 @@
 ## 5. 交付物与可复现命令
 
 - 在线可玩：<https://jh8tk4r8y6-dotcom.github.io/neon-harbor/>
-- 本机自包含版：`deliverables/neon-harbor-game/neon-harbor-selfhost.zip`（解压后打开任意静态服务器）
-- 源码：`deliverables/neon-harbor-game/neon-harbor-source.zip`（git archive HEAD，含 README、docs、测试脚本）
-- 截图：`deliverables/neon-harbor-game/screenshots/`（`preview-*` 全量 v2 截图 + 线上三张）
-- 测试日志：`deliverables/neon-harbor-game/test-logs/`（本机最终日志、线上日志、性能 before/after）
+- 本机自包含版：`deliverables/tyrant-game/tyrant-selfhost.zip`（解压后打开任意静态服务器）
+- 源码：`deliverables/tyrant-game/tyrant-source.zip`（git archive HEAD，含 README、docs、测试脚本）
+- 截图：`deliverables/tyrant-game/screenshots/`（`preview-*` 全量 v2 截图 + 线上三张）
+- 测试日志：`deliverables/tyrant-game/test-logs/`（本机最终日志、线上日志、性能 before/after）
 - 报告：本文件 + `README.md`
 
 复现（从 `neon-harbor/`）：
@@ -125,5 +125,7 @@ $env:NEON_SELFHOSTED='1'; & $node node_modules\vite\bin\vite.js build --outDir '
 ## 7. 最终结论
 
 用户这次提出的 6 项问题均已在 v2.0 实现并在本机与线上验证：撞人顿帧（根因合并+实测改善）、地图细节、可抢银行、第一人称抢劫、立体五官路人、目击逃跑，以及一键 `V` 视角切换。原有 47 项 v1 回归（37+10）与新增 33 项 v2 回归（7+19+7）全部通过，线上 26 项（19+7）与基础加载/驾驶验证通过，无 console error 或失败网络请求。
+
+**v2.1 更名复验（2026-12-18）：** 游戏更名为《暴君 TYRANT · 1986》：TYRANT 标题锁排、开始/暂停/结算/对白/HUD 文案、页面标题与社交描述全部换新；城市场景称谓统一为“暴君城”。本机五套回归重跑通过（37 + 10 + 7 + 19 + 7 = 80 项），线上 `verify-online` 通过（检测到新标题 `暴君 TYRANT · 1986 — 开放世界犯罪模拟`、新哈希资源、0 console error、0 失败请求），线上抢银行 19/19 与目击者 7/7 复跑通过。改名不触及玩法逻辑。
 
 **状态：通过（PASS）— 可交付。**
